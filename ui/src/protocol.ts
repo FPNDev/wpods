@@ -168,6 +168,8 @@ export type Offer = {
   art: Art;
   batteries: Batteries;
   state: OfferState;
+  information?: boolean;
+  preview?: boolean;
 };
 
 type Labels = { labels: Record<string, string>; lang: string; rtl: boolean };
@@ -255,6 +257,7 @@ type MainInit = { type: 'init' } & Labels &
     language: string;
     windowsLanguageName: string;
     startup: boolean;
+    showCasePopup: boolean;
     firstRun: boolean;
     adapterUnsupported: boolean;
     restartPending: boolean;
@@ -300,7 +303,7 @@ export type HostToMain =
 
 export type HostToPopup =
   | CommonMessage
-  | ({ type: 'init' } & Labels & Prefs & { offers: Offer[] })
+  | ({ type: 'init' } & Labels & Prefs & { offers: Offer[]; canOpenMain: boolean })
   | { type: 'offers'; offers: Offer[] }
   | { type: 'focus' };
 
@@ -315,6 +318,7 @@ export type MainToHost =
         | 'setHearingAid'
         | 'setAccent'
         | 'setStartup'
+        | 'setCasePopup'
         | 'setAutoUpdate'
         | 'setMixerEnabled'
         | 'setHotkeySounds'
@@ -376,6 +380,7 @@ export type PopupToHost =
   | { type: 'ready'; page: 'popup' }
   | { type: 'popupConnect'; id: DeviceId }
   | { type: 'popupCancel' }
+  | { type: 'popupOpenMain' }
   | { type: 'popupDismiss'; ids: DeviceId[] }
   | { type: 'popupSize'; height: number };
 

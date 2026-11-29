@@ -1,5 +1,5 @@
 import { createBatteries } from '../components/batteryRing';
-import { setAttr, setClass, setText } from '../dom';
+import { setAttr, setClass, setHidden, setText } from '../dom';
 import { t } from '../i18n';
 import { Art, Spinner } from '../icons';
 import type { Offer } from '../protocol';
@@ -18,6 +18,8 @@ export const createOfferView = (o: {
   let connect!: HTMLButtonElement;
   let connectLabel!: HTMLSpanElement;
   let secondary!: HTMLButtonElement;
+  let subtitle!: HTMLParagraphElement;
+  let preview!: HTMLParagraphElement;
   let art = Art({ model: 'pro', class: 'wp-popup__art' });
   let artModel = 'pro';
   const batteries = createBatteries(true);
@@ -26,8 +28,9 @@ export const createOfferView = (o: {
       {art}
       <div class="wp-popup__id">
         <p class="wp-popup__name" ref={name} />
-        <p class="wp-popup__sub" l:text="status.elsewhere" />
+        <p class="wp-popup__sub" ref={subtitle} />
       </div>
+      <p class="wp-popup__preview" hidden ref={preview} l:text="popup.preview" />
       {batteries.el}
       <div class="wp-popup__actions">
         <button
@@ -61,6 +64,11 @@ export const createOfferView = (o: {
       }
       setAttr(art, 'aria-label', t(`art.${offer.art}`));
       setText(name, offer.name);
+      const informational = !!offer.information || offer.state === 'connected';
+      setText(subtitle, t(offer.state === 'connected' ? 'popup.connected' : offer.information ? 'popup.caseOpen' : 'status.elsewhere'));
+      setHidden(preview, !offer.preview);
+      setHidden(connect, informational);
+      setHidden(secondary, informational);
       batteries.update(
         offer.batteries,
         { left: '', right: '' },

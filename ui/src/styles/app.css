@@ -700,3 +700,9 @@ span.wp-menu__glyph {
 .wp-meter__bar.is-on {
   background: var(--text-secondary);
 }
+
+.wp-popup__preview {
+  color: var(--text-secondary);
+  font-size: 11px;
+  line-height: 16px;
+}
