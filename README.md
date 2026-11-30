@@ -55,7 +55,7 @@
 - **Mixer.** Hear your own mic or any other audio device in your AirPods, each at its own volume, on top of everything else.
 - **Low latency for sound and mic** for games and calls. Each keeps its side awake: game sounds don't arrive late, and your voice comes through the moment you start talking.
 - **One installer does it all.** It installs .NET and WebView2 if missing, plus WPods' background service and usbip-win2. Works with Secure Boot on.
-- **Looks at home on Windows.** Light, Dark or Auto theme and your Windows accent color. 45 languages.
+- **Looks at home on Windows.** Light, Dark or Auto theme and your Windows accent color. 46 languages.
 
 ## Features
 
@@ -248,6 +248,7 @@ Based on each project's README, website and source code as of 2026-10-26. If som
 - **Intel Wi-Fi 6E AX211** (USB ID 8087:0033) - AirPods Pro 2 & 3 - tested by the maintainer
 - **Intel Wireless-AC 9460/9560** (USB ID 8087:0AAA) - AirPods Pro 2 - tested by [@KarlTaok](https://github.com/KarlTaok) ([report](https://github.com/FPNDev/wpods/issues/2))
 - **MediaTek RZ616 (MT7922)** (USB ID 0E8D:0616) - AirPods Pro 3 - tested by [@marcoturi](https://github.com/marcoturi) ([report](https://github.com/FPNDev/wpods/issues/9))
+- **Generic Bluetooth Radio** (USB ID 0A12:0001, revision 8891) - AirPods Pro (1st gen), WPods 0.4.4 on Windows 11 24H2 (26100.7171). WPods connected and showed battery levels for both AirPods and the case. Music initially played in only one ear; after a full AirPods reset and pairing again, both played. Hands-Free call audio did not start in this test.
 
 Thanks to everyone who provided adapter reports!
 
@@ -288,9 +289,9 @@ If the install fails, run Setup again.
 
 ## Languages
 
-WPods speaks 45 languages:
+WPods speaks 46 languages:
 
-Arabic, Bangla, Bulgarian, Catalan, Chinese (Simplified; Traditional, Taiwan; Traditional, Hong Kong), Croatian, Czech, Danish, Dutch, English (US, UK, Australia, India), Finnish, French (France, Canada), German, Greek, Gujarati, Hebrew, Hindi, Hungarian, Indonesian, Italian, Japanese, Kannada, Kazakh, Korean, Lithuanian, Malay, Malayalam, Marathi, Norwegian Bokmal, Odia, Polish, Portuguese (Brazil, Portugal), Punjabi, Romanian, Slovak, Slovenian, Spanish (Spain, Latin America, US), Swedish, Tamil, Telugu, Thai, Turkish, Ukrainian, Urdu and Vietnamese.
+Arabic, Bangla, Bulgarian, Catalan, Chinese (Simplified; Traditional, Taiwan; Traditional, Hong Kong), Croatian, Czech, Danish, Dutch, English (US, UK, Australia, India), Finnish, French (France, Canada), German, Greek, Gujarati, Hebrew, Hindi, Hungarian, Indonesian, Italian, Japanese, Kannada, Kazakh, Korean, Lithuanian, Malay, Malayalam, Marathi, Norwegian Bokmal, Odia, Polish, Portuguese (Brazil, Portugal), Punjabi, Romanian, Russian, Slovak, Slovenian, Spanish (Spain, Latin America, US), Swedish, Tamil, Telugu, Thai, Turkish, Ukrainian, Urdu and Vietnamese.
 
 Arabic, Hebrew and Urdu use a right-to-left layout. Translations other than English and Ukrainian were made with AI help and have not been reviewed by native speakers yet. Spotted something off? Please [open an issue](https://github.com/FPNDev/wpods/issues).
 
