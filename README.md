@@ -167,6 +167,8 @@ For the app:
 
 - Closing the window keeps WPods in the tray. Tray menu: Open WPods, Start with Windows, Quit WPods.
 - When your AirPods are near and connected to another device, a popup shows their picture, name and battery with Connect and Not now.
+- Already connected to this PC? Opening the case with an AirPod inside shows the battery for up to 12 seconds. You can turn this off with **AirPods case popup** in Windows settings.
+- If Windows connects your AirPods while the popup is open, it shows their battery for up to 12 seconds. **Open WPods** (or **Ctrl+O** while the popup has focus) opens the app.
 - Several pairs nearby? You get a "Connect AirPods?" list. Press Esc to dismiss.
 - Nearby detection works after you connect your AirPods once.
 
