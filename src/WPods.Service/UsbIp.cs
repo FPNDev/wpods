@@ -308,6 +308,14 @@ internal sealed class UsbIpServer : IDisposable
             {
                 psi.ArgumentList.Add(a);
             }
+            // usbip-win2's default zero-copy receive completes IN transfers with their buffer still locked (bugcheck 0x4E
+            // once Bluetooth frees one); low-latency copies instead. usbip-win2 before 0.9.8.0 has no such option.
+            FileVersionInfo usbip = FileVersionInfo.GetVersionInfo(UsbipExe);
+            if (new Version(usbip.FileMajorPart, usbip.FileMinorPart, usbip.FileBuildPart, usbip.FilePrivatePart) >= new Version(0, 9, 8, 0))
+            {
+                psi.ArgumentList.Add("--receive-mode");
+                psi.ArgumentList.Add("low-latency");
+            }
             using var p = Process.Start(psi) ?? throw new InvalidOperationException("usbip.exe did not start");
             lock (_lock)
             {
