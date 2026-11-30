@@ -45,7 +45,7 @@ internal sealed partial class HciProxy
     private readonly byte[] _event = new byte[257];
     private int _eventHave;
     private readonly ByteQueue _eventsOut = new();
-    private readonly byte[] _aclHead = new byte[16];
+    private readonly byte[] _aclHead = new byte[20];
     private int _aclHeadHave;
     private Route _aclRoute;
     private int _aclRemaining;
@@ -86,6 +86,17 @@ internal sealed partial class HciProxy
 
     /// <summary>A SCO/eSCO link came up. Raised under the proxy lock on the event pipe thread.</summary>
     public event Action? CallAudioStarted;
+
+    /// <summary>A Classic ACL link to this address came up or closed. Raised under the proxy lock on the event pipe thread.</summary>
+    public event Action<ulong>? AclChanged;
+
+    public bool AclUp(ulong address)
+    {
+        lock (_gate)
+        {
+            return FindLinkLocked(address) is not null;
+        }
+    }
 
     public bool CallAudioActive
     {
@@ -347,7 +358,8 @@ internal sealed partial class HciProxy
     }
 
     // Bytes of the current packet needed to decide its route: the ACL header, and for a start fragment also the L2CAP
-    // header and the signaling command header with its first two CIDs (16 bytes), or the whole packet if shorter.
+    // header and one whole Connection Response, the longest signaling command noted (20 bytes), or the whole packet if
+    // shorter.
     private int AclHeaderNeeded()
     {
         if (_aclHeadHave < 4)
@@ -946,6 +958,7 @@ internal sealed partial class HciProxy
                     _links[handle] = link;
                     Log.Info("hci", $"ACL link 0x{handle:X3} to {address:X12}");
                     PrepareDeclineLocked(link);
+                    AclChanged?.Invoke(address);
                     break;
                 }
             case 0x3E when e.Length >= 6 && e[2] is 0x01 or 0x0A or 0x29 && e[3] == 0:
@@ -977,6 +990,7 @@ internal sealed partial class HciProxy
                         if (!link.Le)
                         {
                             Log.Info("hci", $"ACL link 0x{handle:X3} to {link.Address:X12} closed, reason 0x{e[5]:X2}");
+                            AclChanged?.Invoke(link.Address);
                         }
                         EndVoiceOnLinkLossLocked(link);
                         EndChannelLocked(link, Protocol.ErrorNotConnected);
@@ -1098,6 +1112,11 @@ internal sealed partial class HciProxy
         foreach (Link link in _links.Values)
         {
             EndChannelLocked(link, Protocol.ErrorNotConnected);
+            if (!link.Le)
+            {
+                // Handlers that ask for the link state wait for the proxy lock, so they see the links gone.
+                AclChanged?.Invoke(link.Address);
+            }
         }
         if (_links.Count > 0)
         {
@@ -1285,10 +1304,7 @@ internal sealed partial class HciProxy
                 }
                 else
                 {
-                    if (command.Length >= 8)
-                    {
-                        NoteInboundRfcommLocked(link, command[0], command[1], command[4..]);
-                    }
+                    NoteInboundSignalingLocked(link, command);
                     windows.AddRange(command);
                 }
                 at = end;
@@ -1317,6 +1333,7 @@ internal sealed partial class HciProxy
                     if (!mic)
                     {
                         link.MicChangedAt = Environment.TickCount64;
+                        RestartA2dpAfterMicLocked(link);
                     }
                 }
             }
@@ -1861,6 +1878,8 @@ internal sealed partial class HciProxy
         public readonly HashSet<ushort> AvdtpIncoming = [];
         /// <summary>The A2DP stream is held for our voice link; the rest of a dropped media PDU is dropped too.</summary>
         public bool A2dpHeld;
+        /// <summary>The hold only restarts the stream after the AirPods' mic stopped: released once SUSPEND is done.</summary>
+        public bool A2dpRestart;
         public bool DroppingPdu;
         public byte NextId = 0xC0;
         public readonly Dictionary<byte, Request> Ids = [];

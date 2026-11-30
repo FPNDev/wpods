@@ -642,12 +642,12 @@ internal sealed class RadioLink : IDisposable
         }
         ulong setup = BinaryPrimitives.ReadUInt64LittleEndian(sp);
         byte[] buffer = u.In ? new byte[u.Length] : u.Data[8..];
-        if (u.Length == 4 && rt == (u.In ? 0xC2 : 0x42) && req == (u.In ? 0x01 : 0x02)
-            && !_device.TryGetPipeInterface((byte)index, out _))
+        if (u.Length == 4 && req == (u.In ? 0x01 : 0x02)
+            && ((rt == (u.In ? 0xC2 : 0x42) && !_device.TryGetPipeInterface((byte)index, out _)) || rt == (u.In ? 0xDE : 0x5E)))
         {
             // MediaTek register read/write over the USB hardware path (address in wValue:wIndex), sent to an endpoint
-            // that does not exist, which WinUSB refuses for most addresses: writes are dropped, reads use the plain
-            // register read of the same address.
+            // that does not exist or (newer drivers, as Linux does) with a reserved recipient, which WinUSB refuses:
+            // writes are dropped, reads use the plain register read of the same address.
             if (!_uhwLogged)
             {
                 _uhwLogged = true;
