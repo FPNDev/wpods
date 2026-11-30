@@ -348,8 +348,6 @@
     "popup.connectedA11y": "{name} ligado. Informações da bateria.",
     "popup.openMain": "Abrir o WPods",
     "popup.openMainHint": "Abrir o WPods (Ctrl+O)",
-    "popup.preview": "Pré-visualização · baterias simuladas",
-    "popup.previewAction": "Pré-visualizar janela dos AirPods",
     "windows.casePopup": "Janela da caixa dos AirPods",
     "windows.casePopupDesc": "Mostra informações da bateria ao abrir a caixa de AirPods já ligados a este PC."
   }

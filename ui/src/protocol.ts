@@ -161,15 +161,15 @@ export type UpdateInfo = {
   auto: boolean;
   dismissed: string | null;
 };
-type OfferState = 'offer' | 'connecting' | 'connected' | 'failed';
+// battery: no offer, the case of a connected pair was opened.
+export type OfferState =
+  'offer' | 'connecting' | 'connected' | 'failed' | 'battery';
 export type Offer = {
   id: DeviceId;
   name: string;
   art: Art;
   batteries: Batteries;
   state: OfferState;
-  information?: boolean;
-  preview?: boolean;
 };
 
 type Labels = { labels: Record<string, string>; lang: string; rtl: boolean };
@@ -303,7 +303,7 @@ export type HostToMain =
 
 export type HostToPopup =
   | CommonMessage
-  | ({ type: 'init' } & Labels & Prefs & { offers: Offer[]; canOpenMain: boolean })
+  | ({ type: 'init' } & Labels & Prefs & { offers: Offer[] })
   | { type: 'offers'; offers: Offer[] }
   | { type: 'focus' };
 

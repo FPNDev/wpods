@@ -13,26 +13,6 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
-#if POPUP_PREVIEW_ONLY
-        // A preview-only distribution also works on double-click; never start the incomplete audio app.
-        args = ["--popup-preview"];
-#endif
-        // Before the normal instance mutex, settings, service and native Bluetooth initialization.
-        if (args.Any(arg => arg.Equals("--popup-preview", StringComparison.OrdinalIgnoreCase)))
-        {
-            Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
-            Application.EnableVisualStyles();
-            Application.SetCompatibleTextRenderingDefault(false);
-            if (Localization.Load(Path.Combine(AppContext.BaseDirectory, "locales")) is { } previewLocales)
-            {
-                Application.Run(new PopupPreview(previewLocales));
-            }
-            else
-            {
-                MessageBox.Show("No locales found", "WPods popup preview", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            }
-            return;
-        }
         bool startup = false;
         foreach (string arg in args)
         {

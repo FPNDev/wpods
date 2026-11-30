@@ -348,8 +348,6 @@
     "popup.connectedA11y": "{name} కనెక్ట్ అయింది. బ్యాటరీ సమాచారం.",
     "popup.openMain": "WPodsను తెరవండి",
     "popup.openMainHint": "WPodsను తెరవండి (Ctrl+O)",
-    "popup.preview": "పరిదృశ్యం · అనుకరించిన బ్యాటరీలు",
-    "popup.previewAction": "AirPods పాపప్ పరిదృశ్యాన్ని చూడండి",
     "windows.casePopup": "AirPods కేస్ పాపప్",
     "windows.casePopupDesc": "ఈ PCకి ఇప్పటికే కనెక్ట్ అయిన AirPods కేస్ తెరిచినప్పుడు బ్యాటరీ సమాచారాన్ని చూపండి."
   }

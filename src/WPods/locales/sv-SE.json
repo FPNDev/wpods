@@ -348,8 +348,6 @@
     "popup.connectedA11y": "{name} är anslutna. Batteriinformation.",
     "popup.openMain": "Öppna WPods",
     "popup.openMainHint": "Öppna WPods (Ctrl+O)",
-    "popup.preview": "Förhandsvisning · simulerade batterier",
-    "popup.previewAction": "Förhandsvisa AirPods-popup",
     "windows.casePopup": "Popup för AirPods-etuiet",
     "windows.casePopupDesc": "Visa batteriinformation när du öppnar etuiet till AirPods som redan är anslutna till den här datorn."
   }

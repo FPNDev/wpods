@@ -348,8 +348,6 @@
     "popup.connectedA11y": "{name} ಸಂಪರ್ಕಗೊಂಡಿದೆ. ಬ್ಯಾಟರಿ ಮಾಹಿತಿ.",
     "popup.openMain": "WPods ತೆರೆಯಿರಿ",
     "popup.openMainHint": "WPods ತೆರೆಯಿರಿ (Ctrl+O)",
-    "popup.preview": "ಮುನ್ನೋಟ · ಅನುಕರಿಸಿದ ಬ್ಯಾಟರಿಗಳು",
-    "popup.previewAction": "AirPods ಪಾಪ್‌ಅಪ್ ಮುನ್ನೋಟ ನೋಡಿ",
     "windows.casePopup": "AirPods ಕೇಸ್ ಪಾಪ್‌ಅಪ್",
     "windows.casePopupDesc": "ಈ ಪಿಸಿಗೆ ಈಗಾಗಲೇ ಸಂಪರ್ಕಗೊಂಡಿರುವ AirPods ಕೇಸ್ ತೆರೆದಾಗ ಬ್ಯಾಟರಿ ಮಾಹಿತಿ ತೋರಿಸಿ."
   }

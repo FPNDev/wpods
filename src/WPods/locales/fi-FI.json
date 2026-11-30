@@ -348,8 +348,6 @@
     "popup.connectedA11y": "{name} yhdistetty. Akun tiedot.",
     "popup.openMain": "Avaa WPods",
     "popup.openMainHint": "Avaa WPods (Ctrl+O)",
-    "popup.preview": "Esikatselu · simuloidut akut",
-    "popup.previewAction": "Esikatsele AirPods-ponnahdusikkunaa",
     "windows.casePopup": "AirPods-kotelon ponnahdusikkuna",
     "windows.casePopupDesc": "Näytä akun tiedot, kun avaat tähän tietokoneeseen jo yhdistettyjen AirPods-kuulokkeiden kotelon."
   }

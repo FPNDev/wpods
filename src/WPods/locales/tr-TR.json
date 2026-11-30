@@ -348,8 +348,6 @@
     "popup.connectedA11y": "{name} bağlı. Pil bilgileri.",
     "popup.openMain": "WPods'u aç",
     "popup.openMainHint": "WPods'u aç (Ctrl+O)",
-    "popup.preview": "Önizleme · örnek pil düzeyleri",
-    "popup.previewAction": "AirPods açılır penceresini önizle",
     "windows.casePopup": "AirPods kutusu açılır penceresi",
     "windows.casePopupDesc": "Bu bilgisayara zaten bağlı AirPods’un kutusunu açtığınızda pil bilgilerini gösterir."
   }

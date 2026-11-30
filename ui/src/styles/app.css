@@ -480,9 +480,6 @@ span.wp-menu__glyph {
 .wp-popup__mark {
   margin-top: var(--space-4);
 }
-.wp-popup__spacer {
-  height: var(--space-2);
-}
 .wp-pick__text {
   min-width: 0;
 }
@@ -699,10 +696,4 @@ span.wp-menu__glyph {
 }
 .wp-meter__bar.is-on {
   background: var(--text-secondary);
-}
-
-.wp-popup__preview {
-  color: var(--text-secondary);
-  font-size: 11px;
-  line-height: 16px;
 }

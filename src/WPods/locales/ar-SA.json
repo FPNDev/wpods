@@ -348,8 +348,6 @@
     "popup.connectedA11y": "{name} متصل. معلومات البطارية.",
     "popup.openMain": "فتح WPods",
     "popup.openMainHint": "فتح WPods (Ctrl+O)",
-    "popup.preview": "معاينة · بطاريات محاكاة",
-    "popup.previewAction": "معاينة نافذة AirPods المنبثقة",
     "windows.casePopup": "نافذة علبة AirPods المنبثقة",
     "windows.casePopupDesc": "عرض معلومات البطارية عند فتح علبة AirPods المتصلة بالفعل بهذا الكمبيوتر."
   }

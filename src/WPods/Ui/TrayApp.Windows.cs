@@ -261,6 +261,7 @@ internal sealed partial class TrayApp
         w.WriteString("windowsLanguageName", NativeUi.NativeDisplayName(NativeUi.UserUiLanguage()));
         WritePrefs(w);
         w.WriteBoolean("startup", StartupRegistration.IsEnabled());
+        w.WriteBoolean("showCasePopup", _prefs.ShowCasePopup != false);
         w.WriteBoolean("firstRun", !_prefs.FirstRunDone);
         w.WriteBoolean("adapterUnsupported", _adapterUnsupported);
         w.WriteBoolean("restartPending", _restartPending);
@@ -334,7 +335,6 @@ internal sealed partial class TrayApp
     {
         w.WriteString("theme", _prefs.Theme);
         w.WriteBoolean("useAccent", _prefs.UseAccent);
-        w.WriteBoolean("showCasePopup", _prefs.ShowCasePopup != false);
         MessageWriter.WriteAccent(w, _accent);
     }
 
@@ -363,7 +363,7 @@ internal sealed partial class TrayApp
 
     private void UpdatePopup()
     {
-        if (PopupOffers.Count == 0)
+        if (_offers.Count == 0)
         {
             ParkPopup();
             return;
@@ -437,10 +437,7 @@ internal sealed partial class TrayApp
         var pane = new WebPane(OnPopupMessage, OnPaneFailed);
         var window = new PopupWindow(PopupBackground, Dark, pane);
         window.ScaleChanged += PlacePopup;
-        window.CloseRequested += () =>
-        {
-            foreach (NearbyOffer offer in PopupOffers.ToArray()) DismissPopup(offer.Address);
-        };
+        window.CloseRequested += HidePopup;
         _popup = window;
         _popupShown = false;
         _popupHeight = 0;
@@ -484,7 +481,7 @@ internal sealed partial class TrayApp
         {
             return;
         }
-        if (heightDip <= 0 || PopupOffers.Count == 0)
+        if (heightDip <= 0 || _offers.Count == 0)
         {
             HidePopup();
             return;
@@ -545,7 +542,6 @@ internal sealed partial class TrayApp
     private void SendPopupInit()
     {
         Utf8JsonWriter w = _writer.Begin("init");
-        w.WriteBoolean("canOpenMain", true);
         MessageWriter.WriteLocale(w, _locale);
         WritePrefs(w);
         w.WriteBoolean("visible", _popupShown);
@@ -562,7 +558,12 @@ internal sealed partial class TrayApp
 
     private void WriteOffers(Utf8JsonWriter w)
     {
-        CurrentPopup.WriteTo(w);
+        w.WriteStartArray("offers");
+        foreach (NearbyOffer offer in _offers)
+        {
+            MessageWriter.WriteOffer(w, offer);
+        }
+        w.WriteEndArray();
     }
 
     // Win+Shift+A: the hotkey grants this process the foreground, so the popup may take it.

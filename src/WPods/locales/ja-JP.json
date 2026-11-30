@@ -348,8 +348,6 @@
     "popup.connectedA11y": "{name}に接続しました。バッテリー情報。",
     "popup.openMain": "WPodsを開く",
     "popup.openMainHint": "WPodsを開く (Ctrl+O)",
-    "popup.preview": "プレビュー · バッテリー表示のシミュレーション",
-    "popup.previewAction": "AirPodsのポップアップをプレビュー",
     "windows.casePopup": "AirPodsケースのポップアップ",
     "windows.casePopupDesc": "このPCに接続済みのAirPodsのケースを開くと、バッテリー情報を表示します。"
   }

@@ -348,8 +348,6 @@
     "popup.connectedA11y": "{name} đã kết nối. Thông tin pin.",
     "popup.openMain": "Mở WPods",
     "popup.openMainHint": "Mở WPods (Ctrl+O)",
-    "popup.preview": "Xem trước · pin mô phỏng",
-    "popup.previewAction": "Xem trước cửa sổ bật lên AirPods",
     "windows.casePopup": "Cửa sổ bật lên của hộp sạc AirPods",
     "windows.casePopupDesc": "Hiển thị thông tin pin khi bạn mở hộp sạc của AirPods đã kết nối với PC này."
   }

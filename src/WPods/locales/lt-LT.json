@@ -348,8 +348,6 @@
     "popup.connectedA11y": "{name} prijungta. Akumuliatoriaus informacija.",
     "popup.openMain": "Atidaryti „WPods“",
     "popup.openMainHint": "Atidaryti „WPods“ (Ctrl+O)",
-    "popup.preview": "Peržiūra · imituojami akumuliatoriai",
-    "popup.previewAction": "Peržiūrėti „AirPods“ iškylantįjį langą",
     "windows.casePopup": "„AirPods“ dėklo iškylantysis langas",
     "windows.casePopupDesc": "Rodyti akumuliatoriaus informaciją atidarius prie šio kompiuterio jau prijungtų „AirPods“ dėklą."
   }

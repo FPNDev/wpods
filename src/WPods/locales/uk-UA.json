@@ -348,8 +348,6 @@
     "popup.connectedA11y": "{name} під’єднано. Інформація про акумулятор.",
     "popup.openMain": "Відкрити WPods",
     "popup.openMainHint": "Відкрити WPods (Ctrl+O)",
-    "popup.preview": "Попередній перегляд · імітація заряду акумуляторів",
-    "popup.previewAction": "Переглянути спливне вікно AirPods",
     "windows.casePopup": "Спливне вікно футляра AirPods",
     "windows.casePopupDesc": "Показувати інформацію про акумулятор, коли ви відкриваєте футляр AirPods, уже під’єднаних до цього ПК."
   }

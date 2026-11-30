@@ -348,8 +348,6 @@
     "popup.connectedA11y": "{name} so povezane. Podatki o bateriji.",
     "popup.openMain": "Odpri WPods",
     "popup.openMainHint": "Odpri WPods (Ctrl+O)",
-    "popup.preview": "Predogled · simulirane baterije",
-    "popup.previewAction": "Predogled pojavnega okna za AirPods",
     "windows.casePopup": "Pojavno okno škatlice za AirPods",
     "windows.casePopupDesc": "Prikaži podatke o bateriji, ko odprete škatlico slušalk AirPods, ki so že povezane s tem računalnikom."
   }

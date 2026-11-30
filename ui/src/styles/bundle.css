@@ -1273,21 +1273,6 @@
   width: 100%;
   margin-top: var(--space-1);
 }
-.wp-popup__done {
-  width: 48px;
-  height: 48px;
-  border-radius: var(--radius-pill);
-  background: var(--success);
-  color: var(--surface-card);
-  display: grid;
-  place-items: center;
-  animation: wp-pop var(--dur-slow) var(--ease-enter);
-}
-.wp-popup__done .wp-icon {
-  width: 24px;
-  height: 24px;
-  stroke-width: 2.25;
-}
 .wp-popup__fail {
   width: 48px;
   height: 48px;
@@ -1296,16 +1281,6 @@
   color: var(--warning);
   display: grid;
   place-items: center;
-}
-@keyframes wp-pop {
-  from {
-    transform: scale(0.6);
-    opacity: 0;
-  }
-  to {
-    transform: none;
-    opacity: 1;
-  }
 }
 .wp-popup__list {
   display: flex;

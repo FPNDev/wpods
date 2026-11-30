@@ -426,7 +426,7 @@ internal sealed class MessageWriter
         w.WriteEndArray();
     }
 
-    public static void WriteOffer(Utf8JsonWriter w, NearbyOffer offer, bool information = false, bool preview = false)
+    public static void WriteOffer(Utf8JsonWriter w, NearbyOffer offer)
     {
         w.WriteStartObject();
         w.WriteString("id", Mac.Format(offer.Address));
@@ -435,8 +435,6 @@ internal sealed class MessageWriter
         PodBatteries b = offer.Batteries;
         WriteBatteries(w, "batteries", b.Left, b.Right, b.Case, b.Headphone);
         w.WriteString("state", Camel(offer.State));
-        w.WriteBoolean("information", information);
-        w.WriteBoolean("preview", preview);
         w.WriteEndObject();
     }
 

@@ -348,8 +348,6 @@
     "popup.connectedA11y": "{name} připojeny. Informace o baterii.",
     "popup.openMain": "Otevřít WPods",
     "popup.openMainHint": "Otevřít WPods (Ctrl+O)",
-    "popup.preview": "Náhled · simulované baterie",
-    "popup.previewAction": "Náhled vyskakovacího okna AirPods",
     "windows.casePopup": "Vyskakovací okno pouzdra AirPods",
     "windows.casePopupDesc": "Zobrazí informace o baterii při otevření pouzdra sluchátek AirPods, která jsou již připojena k tomuto počítači."
   }

@@ -348,8 +348,6 @@
     "popup.connectedA11y": "{name} કનેક્ટ થયું. બૅટરીની માહિતી.",
     "popup.openMain": "WPods ખોલો",
     "popup.openMainHint": "WPods ખોલો (Ctrl+O)",
-    "popup.preview": "પૂર્વાવલોકન · સિમ્યુલેટ કરેલી બૅટરીઓ",
-    "popup.previewAction": "AirPods પૉપઅપનું પૂર્વાવલોકન જુઓ",
     "windows.casePopup": "AirPods કેસ પૉપઅપ",
     "windows.casePopupDesc": "આ PC સાથે પહેલેથી કનેક્ટ થયેલા AirPodsનો કેસ ખોલો ત્યારે બૅટરીની માહિતી બતાવો."
   }

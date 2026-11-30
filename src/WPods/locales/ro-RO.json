@@ -348,8 +348,6 @@
     "popup.connectedA11y": "{name} sunt conectate. Informații despre baterie.",
     "popup.openMain": "Deschideți WPods",
     "popup.openMainHint": "Deschideți WPods (Ctrl+O)",
-    "popup.preview": "Previzualizare · baterii simulate",
-    "popup.previewAction": "Previzualizați fereastra pop-up AirPods",
     "windows.casePopup": "Fereastra pop-up a casetei AirPods",
     "windows.casePopupDesc": "Afișează informații despre baterie când deschideți caseta căștilor AirPods deja conectate la acest PC."
   }

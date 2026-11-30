@@ -343,8 +343,6 @@
     "popup.metaLeft": "L {pct}%",
     "popup.metaRight": "R {pct}%",
     "popup.metaCase": "Case {pct}%",
-    "popup.previewAction": "Preview AirPods popup",
-    "popup.preview": "Preview · simulated batteries",
     "popup.caseOpen": "Case open",
     "popup.caseA11y": "{name}. Case open. Battery information.",
     "windows.casePopup": "AirPods case popup",

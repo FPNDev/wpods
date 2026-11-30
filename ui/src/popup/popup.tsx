@@ -1,30 +1,27 @@
 /* Nearby popup entry. It never focuses itself; the host focuses the window on Win+Shift+A and sends `focus`. */
 import { applyCommon } from '../common';
-import {
-  createAnnouncer,
-  createFrame,
-  setAttr,
-  setHidden,
-} from '../dom';
+import { createAnnouncer, createFrame, setAttr, setHidden } from '../dom';
 import { listen, post } from '../host';
 import { t } from '../i18n';
 import { Icon } from '../icons';
-import type { HostToPopup, Offer } from '../protocol';
+import type { HostToPopup, Offer, OfferState } from '../protocol';
 import { createOfferView } from './offer';
 import { createOfferList } from './offerList';
 
-type View = 'none' | 'offer' | 'connecting' | 'connected' | 'failed' | 'multi' | 'information';
-// This is a presentation lifetime, not an animation duration. CSS minifiers may convert ms to seconds.
-const CONNECTED_DISPLAY_MS = 12_000;
+type View = 'none' | OfferState | 'multi';
+type Card = { state: OfferState; timer: number };
+
+// How long the connected and battery cards stay, whatever changes on them.
+const CARD_MS = 12_000;
+const CARDS = new Set<View>(['connected', 'battery']);
 
 let ready = false;
 let offers: Offer[] = [];
 let view: View = 'none';
 let dev: Offer | null = null;
 let seen = new Map<string, string>();
+let cards = new Map<string, Card>();
 let announceText = '';
-let confirmFor: string | null = null;
-let confirmTimer: ReturnType<typeof setTimeout> | undefined;
 let lastHeight = 0;
 
 const dismiss = (): void => {
@@ -35,6 +32,10 @@ const dismiss = (): void => {
   if (ids.length > 0) {
     post({ type: 'popupDismiss', ids });
   }
+};
+const openMain = (): void => {
+  post({ type: 'popupOpenMain' });
+  dismiss();
 };
 
 const offerView = createOfferView({
@@ -50,6 +51,7 @@ const offerView = createOfferView({
       dismiss();
     }
   },
+  onOpenMain: openMain,
 });
 const list = createOfferList({
   onPick: (id) => {
@@ -61,11 +63,7 @@ const list = createOfferList({
 let card!: HTMLDivElement;
 let failed!: HTMLDivElement;
 let retry!: HTMLButtonElement;
-let close!: HTMLButtonElement;
 let announce!: HTMLDivElement;
-let openMain!: HTMLButtonElement;
-let mainAvailable = false;
-const canOpenMain = (): boolean => mainAvailable && offers.length > 0;
 const root = (
   <div class="wp-popup" role="dialog" hidden ref={card}>
     {offerView.el}
@@ -100,20 +98,8 @@ const root = (
     </div>
     <button
       type="button"
-      class="wp-btn wp-btn--subtle wp-btn--block"
-      aria-keyshortcuts="Control+O"
-      l:text="popup.openMain"
-      hidden
-      ref={openMain}
-      onclick={() => {
-        post({ type: 'popupOpenMain' });
-      }}
-    />
-    <button
-      type="button"
       class="wp-iconbtn wp-popup__close"
       l:aria-label="popup.close"
-      ref={close}
       onclick={dismiss}
     >
       <Icon name="close" />
@@ -124,39 +110,74 @@ const root = (
 document.body.append(root);
 const announcer = createAnnouncer(announce);
 
-const describeOffer = (offer: Offer): string => {
-  const description = t(offer.state === 'connected' ? 'popup.connectedA11y' : offer.information ? 'popup.caseA11y' : 'popup.nearbyA11y', { name: offer.name });
+const describe = (offer: Offer): string =>
+  t(
+    offer.state === 'connected'
+      ? 'popup.connectedA11y'
+      : offer.state === 'battery'
+        ? 'popup.caseA11y'
+        : 'popup.nearbyA11y',
+    { name: offer.name },
+  );
 
-  return offer.preview ? `${description} ${t('popup.preview')}` : description;
+// Each card's time starts when it first arrives, also while another offer is shown instead.
+const timeCards = (next: Offer[]): void => {
+  const kept = new Map<string, Card>();
+  for (const { id, state } of next) {
+    const known = cards.get(id);
+    if (known?.state === state) {
+      kept.set(id, known);
+      cards.delete(id);
+    } else if (CARDS.has(state)) {
+      const timer = window.setTimeout(() => {
+        post({ type: 'popupDismiss', ids: [id] });
+      }, CARD_MS);
+      kept.set(id, { state, timer });
+    }
+  }
+  for (const { timer } of cards.values()) {
+    clearTimeout(timer);
+  }
+  cards = kept;
 };
 
 const setOffers = (next: Offer[]): void => {
-  offers = next;
+  timeCards(next);
+  offers = [];
   let active: Offer | null = null;
-  const now = new Map<string, string>();
+  let battery: Offer | null = null;
   for (const o of next) {
+    if (o.state === 'battery') {
+      battery ??= o;
+      continue;
+    }
+    offers.push(o);
     if (!active && o.state !== 'offer') {
       active = o;
     }
-    const description = describeOffer(o);
-    now.set(o.id, description);
-    if (seen.get(o.id) !== description) {
-      announceText = description;
+  }
+  // Offers come first: a battery card needs no action.
+  if (battery && offers.length === 0) {
+    offers.push(battery);
+    active = battery;
+  }
+  const now = new Map<string, string>();
+  for (const o of offers) {
+    const text = describe(o);
+    now.set(o.id, text);
+    if (seen.get(o.id) !== text) {
+      announceText = text;
     }
   }
   seen = now;
-  dev = active ?? (next.length === 1 ? next[0] : null);
-  view = dev?.information ? 'information' : active
+  dev = active ?? (offers.length === 1 ? offers[0] : null);
+  view = active
     ? active.state
-    : next.length === 1
+    : offers.length === 1
       ? 'offer'
-      : next.length > 1
+      : offers.length > 1
         ? 'multi'
         : 'none';
-  if (view !== 'connected') {
-    clearTimeout(confirmTimer);
-    confirmFor = null;
-  }
 };
 
 const render = (): void => {
@@ -164,9 +185,10 @@ const render = (): void => {
     return;
   }
   setHidden(card, view === 'none');
-  setHidden(offerView.el, view !== 'offer' && view !== 'connecting' && view !== 'information' && view !== 'connected');
-  setHidden(openMain, !canOpenMain());
-  setAttr(openMain, 'title', t('popup.openMainHint'));
+  setHidden(
+    offerView.el,
+    view === 'none' || view === 'multi' || view === 'failed',
+  );
   setHidden(list.el, view !== 'multi');
   setHidden(failed, view !== 'failed');
   if (announceText) {
@@ -183,17 +205,9 @@ const render = (): void => {
   if (!dev) {
     return;
   }
-  setAttr(card, 'aria-label', describeOffer(dev));
-  if (view === 'offer' || view === 'connecting' || view === 'information' || view === 'connected') {
-    offerView.render(dev, view === 'connecting');
-  }
-  if (view === 'connected' && confirmFor !== dev.id) {
-      confirmFor = dev.id;
-      const id = dev.id;
-      clearTimeout(confirmTimer);
-      confirmTimer = setTimeout(() => {
-        post({ type: 'popupDismiss', ids: [id] });
-      }, CONNECTED_DISPLAY_MS);
+  setAttr(card, 'aria-label', describe(dev));
+  if (view !== 'failed') {
+    offerView.render(dev);
   }
 };
 const schedule = createFrame(render);
@@ -202,7 +216,6 @@ const onMessage = (msg: HostToPopup): void => {
   applyCommon(msg, onMessage);
   switch (msg.type) {
     case 'init':
-      mainAvailable = msg.canOpenMain;
       setOffers(msg.offers);
       ready = true;
       break;
@@ -216,8 +229,8 @@ const onMessage = (msg: HostToPopup): void => {
             ? list.first()
             : view === 'failed'
               ? retry
-              : view === 'connected' || view === 'information'
-                ? close
+              : CARDS.has(view)
+                ? offerView.openMain
                 : offerView.connect;
         target?.focus();
       });
@@ -232,9 +245,15 @@ listen<HostToPopup>(onMessage);
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     dismiss();
-  } else if (e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'o' && canOpenMain()) {
+  } else if (
+    e.ctrlKey &&
+    !e.altKey &&
+    !e.shiftKey &&
+    e.key.toLowerCase() === 'o' &&
+    CARDS.has(view)
+  ) {
     e.preventDefault();
-    post({ type: 'popupOpenMain' });
+    openMain();
   }
 });
 

@@ -348,8 +348,6 @@
     "popup.connectedA11y": "{name} συνδέθηκαν. Πληροφορίες μπαταρίας.",
     "popup.openMain": "Άνοιγμα του WPods",
     "popup.openMainHint": "Άνοιγμα του WPods (Ctrl+O)",
-    "popup.preview": "Προεπισκόπηση · προσομοιωμένες μπαταρίες",
-    "popup.previewAction": "Προεπισκόπηση αναδυόμενου παραθύρου AirPods",
     "windows.casePopup": "Αναδυόμενο παράθυρο θήκης AirPods",
     "windows.casePopupDesc": "Εμφάνιση πληροφοριών μπαταρίας όταν ανοίγετε τη θήκη των AirPods που είναι ήδη συνδεδεμένα σε αυτόν τον υπολογιστή."
   }

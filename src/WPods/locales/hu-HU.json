@@ -348,8 +348,6 @@
     "popup.connectedA11y": "{name} csatlakoztatva. Akkumulátorinformációk.",
     "popup.openMain": "A WPods megnyitása",
     "popup.openMainHint": "A WPods megnyitása (Ctrl+O)",
-    "popup.preview": "Előnézet · szimulált akkumulátorok",
-    "popup.previewAction": "Az AirPods felugró ablakának előnézete",
     "windows.casePopup": "Az AirPods tokjának felugró ablaka",
     "windows.casePopupDesc": "Akkumulátorinformációk megjelenítése az ehhez a számítógéphez már csatlakoztatott AirPods tokjának felnyitásakor."
   }
