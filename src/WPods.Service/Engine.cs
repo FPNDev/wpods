@@ -12,6 +12,7 @@ internal sealed class Engine
 {
     private static readonly TimeSpan FailureWindow = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan HealthySession = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan VirtualAdapterCheck = TimeSpan.FromSeconds(30);
     // After a wake: how long the adapter is watched for lost state, and how long a command may wait for its answer.
     private static readonly TimeSpan ResumeWatch = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan UnansweredLimit = TimeSpan.FromSeconds(3);
@@ -42,6 +43,7 @@ internal sealed class Engine
     private bool _relaunched;
     private bool _suspended;
     private volatile bool _resumeRestart;
+    private volatile bool _virtualAdapterFailed;
     private RadioLink? _link;
     private IDisposable? _removedWatch;
     // Real adapter resets requested by the vendor driver, oldest first.
@@ -54,6 +56,8 @@ internal sealed class Engine
     public Engine()
     {
         _hci.HdVoiceOn = HdVoiceOn;
+        // Not on the event pipe thread: a detach runs usbip.exe.
+        _hci.AclChanged += address => ThreadPool.QueueUserWorkItem(_ => OnAclChanged(address));
         _status = new StatusPipeServer(this);
         _micPipe = new MicPipeServer(this);
         _aapPipe = new AapPipeServer(_hci);
@@ -527,6 +531,21 @@ internal sealed class Engine
         }
     }
 
+    // The mic is plugged in only while the pair's link is up, so Windows falls back to another mic when it goes.
+    private void OnAclChanged(ulong address)
+    {
+        bool detach;
+        lock (_lock)
+        {
+            detach = _micWanted is { } w && w.Address == address && !_hci.AclUp(address);
+        }
+        if (detach)
+        {
+            DetachMic();
+        }
+        _micChanged.Set();
+    }
+
     private void DetachMic()
     {
         TcpClient? client;
@@ -633,8 +652,9 @@ internal sealed class Engine
                 string ended = RunSession(id);
                 Log.Info("engine", $"session ended: {ended}");
                 // A replug after resume is no failure, however short the session was.
-                failed = DateTime.UtcNow - started < HealthySession && !_resumeRestart;
+                failed = (DateTime.UtcNow - started < HealthySession || _virtualAdapterFailed) && !_resumeRestart;
                 _resumeRestart = false;
+                _virtualAdapterFailed = false;
             }
             catch (Exception e) when (e is not OutOfMemoryException)
             {
@@ -797,6 +817,18 @@ internal sealed class Engine
                         }
                     });
                 };
+                // A virtual adapter Windows could not start leaves Bluetooth dead while the session runs: the session
+                // ends as a failed takeover, so the Guard gives the adapter back after 3.
+                using var startCheck = new Timer(_ =>
+                {
+                    uint problem = RadioDriver.VirtualAdapterProblem(id, device.Serial);
+                    if (problem != 0)
+                    {
+                        Log.Warn("radio", $"Windows could not start the virtual adapter (problem {problem}): ending the session");
+                        _virtualAdapterFailed = true;
+                        current.Dispose();
+                    }
+                }, null, VirtualAdapterCheck, VirtualAdapterCheck);
                 // On stop, a clean detach first, which also ends the connection.
                 using (_stop.Token.Register(() =>
                 {
@@ -900,7 +932,7 @@ internal sealed class Engine
         }
     }
 
-    // Keeps the mic of the wanted pair attached while the radio runs.
+    // Keeps the mic of the wanted pair attached while the radio runs and the pair's link is up.
     private void ServeMic()
     {
         while (!_stop.IsCancellationRequested)
@@ -915,7 +947,7 @@ internal sealed class Engine
             {
                 wanted = _micWanted;
             }
-            if (wanted is not { } w || _server is not { } server)
+            if (wanted is not { } w || _server is not { } server || !_hci.AclUp(w.Address))
             {
                 WaitHandle.WaitAny([_micChanged, _stop.Token.WaitHandle], 5000);
                 continue;
@@ -951,7 +983,7 @@ internal sealed class Engine
         bool current;
         lock (_lock)
         {
-            current = _micWanted is { } w && w.Address == address && w.Name == name && w.Hd == hd && _running.IsSet;
+            current = _micWanted is { } w && w.Address == address && w.Name == name && w.Hd == hd && _running.IsSet && _hci.AclUp(address);
             if (current)
             {
                 _micClient = client;
@@ -960,7 +992,7 @@ internal sealed class Engine
         }
         if (!current)
         {
-            // The wanted mic changed while attaching.
+            // The wanted mic changed or its link went down while attaching.
             UsbIpServer.Detach(port);
             client.Dispose();
             return;
