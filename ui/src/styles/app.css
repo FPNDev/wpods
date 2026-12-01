@@ -480,9 +480,6 @@ span.wp-menu__glyph {
 .wp-popup__mark {
   margin-top: var(--space-4);
 }
-.wp-popup__spacer {
-  height: var(--space-2);
-}
 .wp-pick__text {
   min-width: 0;
 }

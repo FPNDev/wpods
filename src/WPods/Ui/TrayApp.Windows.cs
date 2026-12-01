@@ -261,6 +261,7 @@ internal sealed partial class TrayApp
         w.WriteString("windowsLanguageName", NativeUi.NativeDisplayName(NativeUi.UserUiLanguage()));
         WritePrefs(w);
         w.WriteBoolean("startup", StartupRegistration.IsEnabled());
+        w.WriteBoolean("showCasePopup", _prefs.ShowCasePopup != false);
         w.WriteBoolean("firstRun", !_prefs.FirstRunDone);
         w.WriteBoolean("adapterUnsupported", _adapterUnsupported);
         w.WriteBoolean("restartPending", _restartPending);

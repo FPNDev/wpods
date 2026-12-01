@@ -173,6 +173,9 @@ internal sealed partial class TrayApp
                 SavePrefs(_prefs with { UseAccent = m.Value.GetBoolean() });
                 SendPrefsToPopup();
                 break;
+            case "setCasePopup" when m.Value.ValueKind is JsonValueKind.True or JsonValueKind.False:
+                SavePrefs(_prefs with { ShowCasePopup = m.Value.GetBoolean() });
+                break;
             case "setStartup" when m.Value.ValueKind is JsonValueKind.True or JsonValueKind.False:
                 if (!SetStartup(m.Value.GetBoolean()))
                 {
@@ -255,6 +258,9 @@ internal sealed partial class TrayApp
                 break;
             case "popupCancel":
                 _nearby.CancelConnect();
+                break;
+            case "popupOpenMain":
+                ShowMain();
                 break;
             case "popupDismiss" when m.Ids is not null:
                 foreach (string id in m.Ids)

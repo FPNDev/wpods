@@ -1,4 +1,4 @@
-<!-- release: v0.4.4 -->
+<!-- release: v0.4.5 -->
 <p align="center"><img src="docs/logo.png" width="128" alt="WPods logo"></p>
 
 <h1 align="center">WPods</h1>
@@ -167,6 +167,8 @@ For the app:
 
 - Closing the window keeps WPods in the tray. Tray menu: Open WPods, Start with Windows, Quit WPods.
 - When your AirPods are near and connected to another device, a popup shows their picture, name and battery with Connect and Not now.
+- Already connected to this PC? Opening the case with an AirPod inside shows the battery for up to 12 seconds. You can turn this off with **AirPods case popup** in Windows settings.
+- If Windows connects your AirPods while the popup is open, it shows their battery for up to 12 seconds. **Open WPods** (or **Ctrl+O** while the popup has focus) opens the app.
 - Several pairs nearby? You get a "Connect AirPods?" list. Press Esc to dismiss.
 - Nearby detection works after you connect your AirPods once.
 
@@ -189,7 +191,7 @@ Supports AirPods (1st, 2nd and 3rd gen), AirPods 4 and 4 (ANC), AirPods 5, AirPo
 
 ## Support WPods
 
-WPods is free and stays free. If it's useful to you, you can support it on [Ko-fi](https://ko-fi.com/fpndev).
+WPods is free and stays free. If it's useful to you, you can support it on [Ko-fi](https://ko-fi.com/fpndev) or with PayPal (rimjoeh@gmail.com).
 
 Donations buy test hardware first. A few models run different chips and firmware, and they are the ones with the most open issues, such as codecs like AAC-ELD. Fixing those needs the real hardware. They're funded one at a time, in this order:
 
@@ -248,7 +250,7 @@ Based on each project's README, website and source code as of 2026-10-26. If som
 
 - **Intel Wi-Fi 6E AX211** (USB ID 8087:0033) - AirPods Pro 2 & 3 - tested by the maintainer
 - **Intel Wireless-AC 9460/9560** (USB ID 8087:0AAA) - AirPods Pro 2 - tested by [@KarlTaok](https://github.com/KarlTaok) ([report](https://github.com/FPNDev/wpods/issues/2))
-- **MediaTek RZ616 (MT7922)** (USB ID 0E8D:0616) - AirPods Pro 3 - tested by [@marcoturi](https://github.com/marcoturi) ([report](https://github.com/FPNDev/wpods/issues/9))
+- **MediaTek RZ616 (MT7922)** (USB ID 0E8D:0616) - AirPods Pro 3 - tested by [@marcoturi](https://github.com/marcoturi) ([report](https://github.com/FPNDev/wpods/issues/9)); AirPods Pro 2 - tested by [@a-ceng](https://github.com/a-ceng) ([report](https://github.com/FPNDev/wpods/issues/14))
 
 Thanks to everyone who provided adapter reports!
 

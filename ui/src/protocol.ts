@@ -161,7 +161,9 @@ export type UpdateInfo = {
   auto: boolean;
   dismissed: string | null;
 };
-type OfferState = 'offer' | 'connecting' | 'connected' | 'failed';
+// battery: no offer, the case of a connected pair was opened.
+export type OfferState =
+  'offer' | 'connecting' | 'connected' | 'failed' | 'battery';
 export type Offer = {
   id: DeviceId;
   name: string;
@@ -255,6 +257,7 @@ type MainInit = { type: 'init' } & Labels &
     language: string;
     windowsLanguageName: string;
     startup: boolean;
+    showCasePopup: boolean;
     firstRun: boolean;
     adapterUnsupported: boolean;
     restartPending: boolean;
@@ -315,6 +318,7 @@ export type MainToHost =
         | 'setHearingAid'
         | 'setAccent'
         | 'setStartup'
+        | 'setCasePopup'
         | 'setAutoUpdate'
         | 'setMixerEnabled'
         | 'setHotkeySounds'
@@ -376,6 +380,7 @@ export type PopupToHost =
   | { type: 'ready'; page: 'popup' }
   | { type: 'popupConnect'; id: DeviceId }
   | { type: 'popupCancel' }
+  | { type: 'popupOpenMain' }
   | { type: 'popupDismiss'; ids: DeviceId[] }
   | { type: 'popupSize'; height: number };
 
