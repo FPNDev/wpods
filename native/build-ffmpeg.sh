@@ -14,9 +14,10 @@ build=$2
 prefix=$3
 arch=$4
 
+# --host-cc: configure wants a host compiler and takes gcc for a cross build; nothing here is built for the host.
 case "$arch" in
     x64) target=(--arch=x86_64) ;;
-    arm64) target=(--arch=aarch64 --enable-cross-compile --disable-asm) ;;
+    arm64) target=(--arch=aarch64 --enable-cross-compile --host-cc=cl.exe --disable-asm) ;;
     *) echo "unknown arch: $arch" >&2; exit 1 ;;
 esac
 

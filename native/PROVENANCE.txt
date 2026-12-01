@@ -26,9 +26,9 @@ FFmpeg 7.1.5 (LGPL v2.1 or later, see THIRD-PARTY-NOTICES.txt)
     --disable-everything --enable-decoder=aac --enable-decoder=sbc --enable-encoder=sbc (sbc also does mSBC)
     --enable-small --optflags=-O2
     --extra-cflags="-MT -guard:cf" --extra-ldflags="-NODEFAULTLIB:libucrt.lib -guard:cf" --extra-libs=ucrt.lib
-  arm64: --arch=aarch64 --enable-cross-compile --disable-asm in place of --arch=x86_64 (MSVC assembles FFmpeg's
-         GNU-syntax Arm64 assembly only through gas-preprocessor + armasm64; the C code paths are used instead),
-         MSVC 14.51 ARM64
+  arm64: --arch=aarch64 --enable-cross-compile --host-cc=cl.exe --disable-asm in place of --arch=x86_64 (MSVC
+         assembles FFmpeg's GNU-syntax Arm64 assembly only through gas-preprocessor + armasm64; the C code paths are
+         used instead), MSVC 14.51 ARM64
   No --enable-gpl, no --enable-nonfree. License reported by configure: LGPL version 2.1 or later.
   Corresponding source: the tarball above plus build-ffmpeg.ps1 / build-ffmpeg.sh.
 

@@ -67,6 +67,8 @@ Import-Msvc $Arch
 $cc = @('cl')
 if ($Arch -eq 'arm64') {
     $cc = @((Get-ClangCl), '--target=aarch64-pc-windows-msvc')
+    # With clang-cl, meson runs lld-link from PATH, even with another linker in the machine file.
+    $env:PATH += ";$(Split-Path $cc[0])"
 }
 # Machine file with that compiler. A native x64 build needs none and stays as it was (meson finds cl itself). A native
 # build takes its CPU from the MSVC environment (VSCMD_ARG_TGT_ARCH); a cross build (target unlike the build machine)
