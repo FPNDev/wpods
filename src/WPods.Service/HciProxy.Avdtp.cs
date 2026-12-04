@@ -324,7 +324,9 @@ internal sealed partial class HciProxy
     }
 
     // No answer in time: the label is freed (else Windows' answer with it would be taken for ours). A SUSPEND counts as
-    // done, so the stream is started again afterwards (a START to a stream that still plays is only refused).
+    // done, so the stream is started again afterwards (a START to a stream that still plays is only refused). A START
+    // is sent again while Windows plays: left unanswered, the stream would count as suspended and no later restart
+    // would run; a START the AirPods did take is answered BAD_STATE, which counts as done.
     private async Task OwnAvdtpTimeoutAsync(Link link, AvdtpState a, byte signal, int sent)
     {
         await Task.Delay(AvdtpAnswerTimeout).ConfigureAwait(false);
@@ -337,6 +339,10 @@ internal sealed partial class HciProxy
             }
             Log.Warn("a2dp", $"{link.Address:X12}: no answer to our AVDTP {(signal == AvdtpSuspend ? "SUSPEND" : "START")}");
             a.OwnLabel = -1;
+            if (signal == AvdtpStart && RetryOwnAvdtpLocked(link, a, signal))
+            {
+                return;
+            }
             if (signal == AvdtpSuspend)
             {
                 a.Streaming = false;
