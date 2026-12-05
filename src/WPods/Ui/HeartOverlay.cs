@@ -162,6 +162,12 @@ internal sealed unsafe class HeartOverlay : NativeWindow, IDisposable
         _topTimer.Tick += (_, _) => KeepOnTop();
     }
 
+    /// <summary>Size in pixels of what is drawn now (empty before the first draw).</summary>
+    public Size SurfaceSize => _surface;
+
+    /// <summary>Top-left corner on the virtual screen, as last placed or dragged.</summary>
+    public Point Position => _position;
+
     /// <summary>Applies a (normalized) config: shows, hides, moves and redraws the overlay.</summary>
     public void Configure(HeartOverlayConfig config)
     {

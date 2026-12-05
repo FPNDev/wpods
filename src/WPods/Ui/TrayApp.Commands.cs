@@ -152,6 +152,12 @@ internal sealed partial class TrayApp
                 }
                 break;
             }
+            case "setHeartOverlay":
+                SetHeartOverlay(m.Value);
+                break;
+            case "placeHeartOverlay" when m.Name is not null:
+                PlaceHeartOverlay(m.Name);
+                break;
             case "setHotkeySounds" when m.Value.ValueKind is JsonValueKind.True or JsonValueKind.False:
                 SaveHotkeys(_settings.Hotkeys with { Sounds = m.Value.GetBoolean() });
                 SendHotkeys();

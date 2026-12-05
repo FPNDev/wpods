@@ -306,6 +306,25 @@ internal sealed class MessageWriter
         w.WriteEndObject();
     }
 
+    /// <summary>"heartOverlay": the overlay's settings; the position is null until the user placed it.</summary>
+    public static void WriteHeartOverlay(Utf8JsonWriter w, HeartOverlayConfig c)
+    {
+        w.WriteStartObject("heartOverlay");
+        w.WriteBoolean("enabled", c.Enabled);
+        w.WriteBoolean("locked", c.Locked);
+        w.WriteNumber("scale", c.Scale);
+        w.WriteNumber("opacity", c.Opacity);
+        w.WriteString("style", c.Style);
+        w.WriteString("colorMode", c.ColorMode);
+        w.WriteString("color", c.Color);
+        w.WriteBoolean("showUnit", c.ShowUnit);
+        w.WriteBoolean("pulse", c.Pulse);
+        w.WriteBoolean("background", c.Background);
+        w.WriteBoolean("hideWhenNoReading", c.HideWhenNoReading);
+        w.WriteBoolean("autoStart", c.AutoStart);
+        w.WriteEndObject();
+    }
+
     /// <summary>
     /// "hotkeys": each bound action with its shortcut, its status and the other actions on the same shortcut. "char" is
     /// the key's character in the current keyboard layout for punctuation keys, whose label depends on the layout.

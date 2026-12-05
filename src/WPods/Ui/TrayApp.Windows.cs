@@ -281,6 +281,7 @@ internal sealed partial class TrayApp
         MessageWriter.WriteMicConfig(w, "micConfig", _settings.Mic);
         MessageWriter.WriteMixer(w, _mixer.Devices, _settings, _prefs);
         MessageWriter.WriteHotkeys(w, _hotkeys, _settings.Hotkeys.Sounds);
+        MessageWriter.WriteHeartOverlay(w, _settings.HeartOverlay);
         w.WriteBoolean("visible", _mainShown);
         PostMain(_writer.End());
         _mainInitSent = true;
@@ -631,5 +632,6 @@ internal sealed partial class TrayApp
         UpdateTray();
         PlacePopup();
         PlaceOsd();
+        _heartOverlay?.Relayout();
     }
 }
