@@ -36,6 +36,8 @@ internal sealed class VoiceLink(AapChannel owner, List<VoiceAttempt> attempts)
     public int Generation;
     /// <summary>The app stopped it while a setup was in flight.</summary>
     public bool StopWanted;
+    /// <summary>The app asked to start again while a Disconnect was in flight.</summary>
+    public bool RestartWanted;
     /// <summary>Our Disconnect was sent to try the next attempt, not to stop.</summary>
     public bool Retrying;
     /// <summary>Waiting for the AirPods to suspend Windows' A2DP stream before the first attempt.</summary>
@@ -417,6 +419,10 @@ internal sealed partial class HciProxy
         if (link.Voice is { } running)
         {
             running.StopWanted = false;
+            if (running.Step == VoiceStep.Stopping)
+            {
+                running.RestartWanted = true;
+            }
             return;
         }
         if (link.Decline is not { Gateway: { } ag } || !ag.Connected)
@@ -570,6 +576,7 @@ internal sealed partial class HciProxy
         {
             return;
         }
+        v.RestartWanted = false;
         Log.Info("hfp", $"{link.Address:X12}: stopping the voice link ({why})");
         switch (v.Step)
         {
@@ -660,7 +667,14 @@ internal sealed partial class HciProxy
         {
             VoiceLinkChanged?.Invoke(null);
             voice.Handle = -1;
-            if (voice.Retrying && !voice.StopWanted)
+            if (voice.RestartWanted && !voice.StopWanted)
+            {
+                voice.RestartWanted = false;
+                voice.Retrying = false;
+                voice.Index = 0;
+                TryAttemptLocked(owner, voice);
+            }
+            else if (voice.Retrying && !voice.StopWanted)
             {
                 voice.Retrying = false;
                 NextAttemptLocked(owner, voice, sameCodec: true);

@@ -176,12 +176,12 @@ internal sealed class UsbIpServer : IDisposable
     private readonly Dictionary<string, Armed> _armed = [];
     private const int SystemProcess = 4;
 
-    // An attach in progress; UsbipProcess is 0 until usbip.exe started. Fields under _lock.
+    // An attach in progress; UsbipProcess completes once usbip.exe started (or 0 on failure).
     private sealed class Armed(byte[] info, TaskCompletionSource<TcpClient> done)
     {
         public byte[] Info { get; } = info;
         public TaskCompletionSource<TcpClient> Done { get; } = done;
-        public int UsbipProcess;
+        public TaskCompletionSource<int> UsbipProcess { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
     // The process that owns the other end of a loopback connection (-1 when not found).
@@ -317,10 +317,7 @@ internal sealed class UsbIpServer : IDisposable
                 psi.ArgumentList.Add("low-latency");
             }
             using var p = Process.Start(psi) ?? throw new InvalidOperationException("usbip.exe did not start");
-            lock (_lock)
-            {
-                armed.UsbipProcess = p.Id;
-            }
+            armed.UsbipProcess.TrySetResult(p.Id);
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel);
             timeout.CancelAfter(TimeSpan.FromSeconds(30));
             Task<string> output = p.StandardOutput.ReadToEndAsync(timeout.Token);
@@ -359,6 +356,7 @@ internal sealed class UsbIpServer : IDisposable
                     _armed.Remove(busId);
                 }
             }
+            armed.UsbipProcess.TrySetResult(0);
             done.TrySetCanceled(CancellationToken.None);
         }
     }
@@ -410,10 +408,16 @@ internal sealed class UsbIpServer : IDisposable
             // can be). Other local programs are refused and the attach stays armed.
             int peer = PeerProcess(client);
             Armed? entry;
+            lock (_lock)
+            {
+                _armed.TryGetValue(busId, out entry);
+            }
+            int usbipPid = entry is not null ? await entry.UsbipProcess.Task.WaitAsync(timeout.Token).ConfigureAwait(false) : 0;
             bool armed;
             lock (_lock)
             {
-                armed = _armed.TryGetValue(busId, out entry) && (peer == SystemProcess || peer == entry!.UsbipProcess) && _armed.Remove(busId);
+                armed = entry is not null && _armed.TryGetValue(busId, out Armed? current) && current == entry
+                    && (peer == SystemProcess || (usbipPid != 0 && peer == usbipPid)) && _armed.Remove(busId);
             }
             if (!armed && entry is not null)
             {

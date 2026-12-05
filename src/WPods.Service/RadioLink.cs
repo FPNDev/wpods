@@ -1171,6 +1171,10 @@ internal sealed class RadioLink : IDisposable
     {
         lock (_isoLock)
         {
+            if (_voiceIn?.Interface == iface || _voiceOut?.Interface == iface)
+            {
+                StopVoiceLocked();
+            }
             foreach (byte pipe in _isoPipes.Keys.ToList())
             {
                 if (_isoPipes[pipe].Interface == iface)
