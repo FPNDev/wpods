@@ -687,6 +687,11 @@ internal sealed partial class HciProxy
 
     private void OnOwnStatusLocked(int opcode, byte status)
     {
+        if (opcode == 0x0C3F)
+        {
+            Log.Info("hci", $"AFH host classification: status 0x{status:X2}");
+            return;
+        }
         if (_voiceLink is not { Voice: { } v } link || status == 0)
         {
             return;
