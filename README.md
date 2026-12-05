@@ -302,6 +302,16 @@ Choose "Same as Windows" or pick a language in WPods' Windows settings page. It 
 
 Found a bug, have an idea, or something doesn't work with your AirPods? Please [open an issue](https://github.com/FPNDev/wpods/issues/new/choose).
 
+### The mic cuts out near Zigbee lights
+
+Bluetooth, Wi-Fi and Zigbee (Philips Hue, IKEA and other smart lights) share the 2.4 GHz band. If the mic drops in and out while a Zigbee hub streams to lights next to your PC (for example Hue Sync), you can tell the adapter to stay off that Zigbee channel. Find the channel in your hub's settings (in the Hue app, in the bridge settings), then run in an administrator terminal, with your channel instead of 25:
+
+```
+reg add HKLM\SOFTWARE\WPods\Service /v AfhAvoidZigbeeChannel /t REG_DWORD /d 25 /f
+```
+
+It applies the next time your AirPods connect. To turn it off, delete the value. On combined Wi-Fi and Bluetooth cards (like the MediaTek RZ616), turning off a Wi-Fi radio you don't use also helps.
+
 ### Reporting a problem
 
 The issue form asks for a few details. They help us find the cause much faster, especially your Bluetooth adapter and the WPods logs.

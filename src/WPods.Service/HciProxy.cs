@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
+using Microsoft.Win32;
 
 namespace WPods.Service;
 
@@ -355,6 +356,39 @@ internal sealed partial class HciProxy
         {
             (events ? _eventsOut : _aclOut).PutBack(data, ended);
         }
+    }
+
+    // Zigbee channel (11-26) to keep Bluetooth off, from HKLM\SOFTWARE\WPods\Service\AfhAvoidZigbeeChannel; absent or out
+    // of range = off. Some controllers (seen on a MediaTek RZ616) keep hopping on a busy Zigbee channel next to the PC,
+    // for example a Philips Hue entertainment stream, and the mic stream drops packets.
+    private static int AfhAvoidZigbeeChannel() =>
+        Registry.LocalMachine.OpenSubKey(RadioDriver.StateKey)?.GetValue("AfhAvoidZigbeeChannel") is int c && c is >= 11 and <= 26
+            ? c
+            : 0;
+
+    // Set_AFH_Host_Channel_Classification: bit k set = Bluetooth channel k (2402 + k MHz) may be used. Marks bad the
+    // channels within 4 MHz of the Zigbee centre (2405 + 5 * (channel - 11) MHz).
+    private void SendAfhClassificationLocked()
+    {
+        int zigbee = AfhAvoidZigbeeChannel();
+        if (zigbee == 0)
+        {
+            return;
+        }
+        int centre = 2405 + 5 * (zigbee - 11);
+        int first = Math.Max(0, centre - 4 - 2402), last = Math.Min(78, centre + 4 - 2402);
+        var command = new byte[3 + 10];
+        BinaryPrimitives.WriteUInt16LittleEndian(command, 0x0C3F);
+        command[2] = 10;
+        for (int k = 0; k <= 78; k++)
+        {
+            if (k < first || k > last)
+            {
+                command[3 + k / 8] |= (byte)(1 << (k % 8));
+            }
+        }
+        Log.Info("hci", $"AFH host classification: avoiding {2402 + first}-{2402 + last} MHz (Zigbee {zigbee})");
+        SendOwnCommandLocked(command);
     }
 
     // Bytes of the current packet needed to decide its route: the ACL header, and for a start fragment also the L2CAP
@@ -958,6 +992,7 @@ internal sealed partial class HciProxy
                     _links[handle] = link;
                     Log.Info("hci", $"ACL link 0x{handle:X3} to {address:X12}");
                     PrepareDeclineLocked(link);
+                    SendAfhClassificationLocked();
                     AclChanged?.Invoke(address);
                     break;
                 }
