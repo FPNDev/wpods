@@ -693,9 +693,21 @@ private:
 };
 
 struct Output {
+    Output() = default;
+    Output(Output const&) = delete;
+    Output& operator=(Output const&) = delete;
+    Output(Output&&) noexcept = default;
+    Output& operator=(Output&&) noexcept = default;
+    ~Output()
+    {
+        if (client) {
+            client->Stop();
+        }
+    }
+
+    winrt::handle event;
     winrt::com_ptr<IAudioClient> client;
     winrt::com_ptr<IAudioRenderClient> render;
-    winrt::handle event;
     std::vector<BYTE> format; // the stream's WAVEFORMATEX(+extension) = the endpoint mix format
     Format layout;
     uint32_t period = 0;   // engine period, frames
@@ -711,15 +723,18 @@ public:
     Source& operator=(Source const&) = delete;
     ~Source()
     {
+        if (client) {
+            client->Stop();
+        }
         if (m_jitter) {
             g_micDirect = false;
         }
     }
 
     std::shared_ptr<SourceEntry> const entry;
+    winrt::handle event;
     winrt::com_ptr<IAudioClient> client;
     winrt::com_ptr<IAudioCaptureClient> capture;
-    winrt::handle event;
     bool delivered = false; // a packet arrived since it opened
 
     // format: the capture stream's; capturePeriod: frames per capture packet; bufferFrames: the capture buffer.
@@ -844,7 +859,8 @@ public:
                 m_playing = false;
                 m_windowClean = false;
             } else {
-                m_low = std::min(m_low, static_cast<double>(m_head - m_pos) - m_frac);
+                double const fill = m_head >= m_pos ? static_cast<double>(m_head - m_pos) : -static_cast<double>(m_pos - m_head);
+                m_low = std::min(m_low, fill - m_frac);
             }
         }
         float const target = entry->gain.load(std::memory_order_relaxed);
@@ -935,7 +951,7 @@ private:
             }
         }
         m_head += frames;
-        if (!m_playing ? m_head - m_tail > m_prime : m_head - m_pos > m_overflow) {
+        if (!m_playing ? m_head - m_tail > m_prime : (m_head > m_pos && m_head - m_pos > m_overflow)) {
             restart(); // primed, or overflowed (e.g. after a stall)
         }
     }
@@ -1577,9 +1593,9 @@ private:
         }
     }
 
+    winrt::handle m_event;
     winrt::com_ptr<IAudioClient> m_client;
     winrt::com_ptr<IAudioCaptureClient> m_capture;
-    winrt::handle m_event;
     Format m_format;
     uint32_t m_period = 0;
     double m_step = 1; // input frames per output sample
@@ -1723,6 +1739,9 @@ int32_t __stdcall wpn_mixer_set_source(const wchar_t* id, float gain)
 {
     if (!id) {
         return E_POINTER;
+    }
+    if (!std::isfinite(gain)) {
+        gain = 0.0f;
     }
     gain = std::clamp(gain, 0.0f, 1.0f);
     try {
