@@ -201,6 +201,21 @@ export const createWindowsSettings = (ctx: Ctx): Page => {
               <Icon name="chevron-right" />
             </span>
           </button>
+          <button
+            type="button"
+            class="wp-row wp-row--nav"
+            onclick={() => {
+              ctx.go('overlay');
+            }}
+          >
+            <span class="wp-row__text">
+              <span class="wp-row__title" l:text="overlay.title" />
+              <span class="wp-row__desc" l:text="overlay.desc" />
+            </span>
+            <span class="wp-row__end">
+              <Icon name="chevron-right" />
+            </span>
+          </button>
           {startup.row}
           {casePopup.row}
           <div class="wp-row wp-row--stack">

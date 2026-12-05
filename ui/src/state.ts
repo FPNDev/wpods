@@ -5,6 +5,7 @@ import type {
   Conn,
   Device,
   DeviceId,
+  HeartOverlay,
   HostToMain,
   HotkeyAction,
   HotkeyItem,
@@ -35,7 +36,8 @@ export type Section =
   | 'firstRun'
   | 'update'
   | 'mixer'
-  | 'hotkeys';
+  | 'hotkeys'
+  | 'overlay';
 type Entry = Device & { capSet: Set<Capability> };
 
 const BATTERY_PARTS = {
@@ -62,6 +64,7 @@ const ALL_SECTIONS: Section[] = [
   'update',
   'mixer',
   'hotkeys',
+  'overlay',
 ];
 
 export const store = {
@@ -110,6 +113,20 @@ export const store = {
     hideDisconnected: false,
     hideDisabled: false,
   } as Mixer,
+  heartOverlay: {
+    enabled: false,
+    locked: true,
+    scale: 100,
+    opacity: 100,
+    style: 'heartBpm',
+    colorMode: 'fixed',
+    color: '#FF3B5C',
+    showUnit: true,
+    pulse: true,
+    background: true,
+    hideWhenNoReading: false,
+    autoStart: true,
+  } as HeartOverlay,
   hotkeySounds: true,
   hotkeys: new Map<HotkeyAction, HotkeyItem>(),
   micLoading: { mode: null, enhancement: null } as Record<
@@ -291,6 +308,7 @@ export const apply = (msg: HostToMain): void => {
       applyMicConfig(msg.micConfig);
       store.mixer = msg.mixer;
       applyHotkeys(msg.hotkeys);
+      store.heartOverlay = msg.heartOverlay;
       store.micLoading.mode = null;
       store.micLoading.enhancement = null;
       store.mic = msg.mic;
@@ -383,6 +401,10 @@ export const apply = (msg: HostToMain): void => {
       break;
     case 'hotkeys':
       applyHotkeys(msg.hotkeys);
+      break;
+    case 'heartOverlay':
+      store.heartOverlay = msg.heartOverlay;
+      mark('overlay');
       break;
     case 'update':
       store.update = msg.update;

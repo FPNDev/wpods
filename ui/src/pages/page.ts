@@ -15,6 +15,7 @@ export type PageName =
   | 'micModes'
   | 'mixer'
   | 'hotkeys'
+  | 'overlay'
   | 'legal';
 
 export type Page = {

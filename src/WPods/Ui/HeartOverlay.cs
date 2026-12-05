@@ -301,9 +301,10 @@ internal sealed unsafe class HeartOverlay : NativeWindow, IDisposable
             return;
         }
         HeartOverlayConfig c = _config;
-        (Rectangle area, uint dpi) = _placeNext && c.X is { } px && c.Y is { } py
-            ? NativeUi.MonitorAt(new Point(px, py))
-            : NativeUi.PrimaryMonitor();
+        // The monitor it sits on (or will be placed on) decides the scale; the primary one when never placed.
+        bool saved = c.X is not null && c.Y is not null;
+        Point probe = _placeNext ? new Point(c.X ?? 0, c.Y ?? 0) : _position;
+        (Rectangle area, uint dpi) = _placeNext && !saved ? NativeUi.PrimaryMonitor() : NativeUi.MonitorAt(probe);
         float s = c.Scale / 100f * dpi / 96f;
 
         bool heart = c.Style != "bpm";
@@ -413,7 +414,8 @@ internal sealed unsafe class HeartOverlay : NativeWindow, IDisposable
             using var dim = new SolidBrush(Color.FromArgb(200, 255, 255, 255));
             x += 4 * s;
             // Sits on the number's baseline side, not centred, like a unit label.
-            g.DrawString("BPM", _unitFont!, dim, new RectangleF(x, mid - (2 * s), UnitWidth * s, h / 2f), new StringFormat(format) { LineAlignment = StringAlignment.Near });
+            using var unitFormat = new StringFormat(format) { LineAlignment = StringAlignment.Near };
+            g.DrawString("BPM", _unitFont!, dim, new RectangleF(x, mid - (2 * s), UnitWidth * s, h / 2f), unitFormat);
             x += UnitWidth * s;
         }
         if (graph)

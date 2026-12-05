@@ -13,6 +13,7 @@ import { createFirstRun } from './pages/firstRun';
 import { createHearing } from './pages/hearing';
 import { createHome } from './pages/home';
 import { createHotkeys } from './pages/hotkeys';
+import { createOverlay } from './pages/overlay';
 import { createLanguage } from './pages/language';
 import { createLegal } from './pages/legal';
 import { createMicModes } from './pages/micModes';
@@ -54,6 +55,7 @@ const ROUTES: Record<PageName, Route> = {
   micModes: { create: createMicModes, title: 'mic.modes', parent: 'windows' },
   mixer: { create: createMixer, title: 'mixer.title', parent: 'windows' },
   hotkeys: { create: createHotkeys, title: 'hotkeys.title', parent: 'windows' },
+  overlay: { create: createOverlay, title: 'overlay.title', parent: 'windows' },
   legal: { create: createLegal, title: 'legal.title', parent: 'home' },
 };
 
