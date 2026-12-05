@@ -514,6 +514,22 @@ internal static unsafe partial class RadioDriver
     public static bool RestoreNative(string instanceId)
     {
         Log.Info("radio", $"restoring the native driver on {instanceId}");
+        if (IsFunction(instanceId))
+        {
+            using RegistryKey? key = Registry.LocalMachine.OpenSubKey($@"{EnumKey}\{instanceId}\Device Parameters", writable: true);
+            if (key?.GetValue("DeviceInterfaceGUIDs") is string[] guids)
+            {
+                string[] remaining = Array.FindAll(guids, g => !g.Equals(FunctionInterface, StringComparison.OrdinalIgnoreCase));
+                if (remaining.Length == 0)
+                {
+                    key.DeleteValue("DeviceInterfaceGUIDs", throwOnMissingValue: false);
+                }
+                else if (remaining.Length != guids.Length)
+                {
+                    key.SetValue("DeviceInterfaceGUIDs", remaining, RegistryValueKind.MultiString);
+                }
+            }
+        }
         return Install(instanceId, winUsb: false);
     }
 
