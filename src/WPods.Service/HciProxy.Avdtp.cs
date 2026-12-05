@@ -18,6 +18,11 @@ internal sealed partial class HciProxy
     private const byte AvdtpSuspend = 0x09;
     private const byte AvdtpSetConfiguration = 0x03;
     private static readonly TimeSpan AvdtpAnswerTimeout = TimeSpan.FromSeconds(1);
+    /// <summary>AVDTP error BAD_STATE: the stream is not in a state the command applies to.</summary>
+    private const byte AvdtpBadState = 0x31;
+    /// <summary>How often a command of ours the AirPods refuse is sent again, and how long after the refusal.</summary>
+    private const int OwnAvdtpRetries = 2;
+    private static readonly TimeSpan OwnAvdtpRetryDelay = TimeSpan.FromMilliseconds(300);
 
     /// <summary>
     /// Windows' ACL OUT transfer: notes its AVDTP channels and stream state; true when it must not reach the radio (held
@@ -193,10 +198,10 @@ internal sealed partial class HciProxy
         Log.Info("a2dp", $"{link.Address:X12}: AVDTP media 0x{local:X4}/0x{remote:X4}");
     }
 
-    // An inbound AVDTP response to our own SUSPEND or START: never reaches Windows.
+    // An inbound AVDTP response to our own SUSPEND or START (same label and signal): never reaches Windows.
     private static bool IsOwnAvdtpAnswer(Link link, ushort cid, ReadOnlySpan<byte> l2data) =>
         link.Avdtp is { OwnLabel: >= 0 } a && cid == a.SignalLocal && l2data.Length >= 2
-        && l2data[0] >> 4 == a.OwnLabel && (l2data[0] & 0x03) is 0x02 or 0x03;
+        && l2data[0] >> 4 == a.OwnLabel && (l2data[0] & 0x03) is 0x02 or 0x03 && (l2data[1] & 0x3F) == a.OwnSignal;
 
     private void OnOwnAvdtpAnswerLocked(Link link, ReadOnlySpan<byte> l2data)
     {
@@ -204,23 +209,74 @@ internal sealed partial class HciProxy
         a.OwnLabel = -1;
         bool accepted = (l2data[0] & 0x03) == 0x02;
         byte signal = (byte)(l2data[1] & 0x3F);
-        Log.Info("a2dp", $"{link.Address:X12}: our AVDTP {(signal == AvdtpSuspend ? "SUSPEND" : "START")} {(accepted ? "accepted" : $"rejected, error 0x{(l2data.Length > 2 ? l2data[2] : 0):X2}")}");
+        // A START or SUSPEND reject carries the first refused ACP SEID (shifted by 2), then the error code.
+        byte error = !accepted && l2data.Length > 3 ? l2data[3] : (byte)0;
+        Log.Info("a2dp", $"{link.Address:X12}: our AVDTP {(signal == AvdtpSuspend ? "SUSPEND" : "START")} {(accepted ? "accepted" : $"rejected, error 0x{error:X2}")}");
+        // BAD_STATE: the stream already is where the command would take it (a SUSPEND to a stream that does not play,
+        // a START to one that plays), so the command counts as done.
+        bool done = accepted || error == AvdtpBadState;
+        if (!done && RetryOwnAvdtpLocked(link, a, signal))
+        {
+            return;
+        }
         if (signal == AvdtpSuspend)
         {
-            a.Streaming = !accepted;
+            a.Streaming = !done;
             ContinueVoiceAfterSuspendLocked(link);
-            if (accepted && !link.A2dpHeld && a.WindowsStreaming)
+            if (done && !link.A2dpHeld && a.WindowsStreaming)
             {
                 // The voice link ended while our SUSPEND was on its way: Windows still plays.
                 SendOwnAvdtpLocked(link, a, AvdtpStart);
             }
             EndA2dpRestartLocked(link);
         }
-        else if (accepted)
+        else if (done)
         {
             a.Streaming = true;
         }
     }
+
+    // A refused SUSPEND of a restart after the mic, or a refused START while Windows plays, would leave a bud (or both)
+    // silent: the command is sent again shortly, while it is still wanted. True when a retry is on its way.
+    private bool RetryOwnAvdtpLocked(Link link, AvdtpState a, byte signal)
+    {
+        if (a.OwnRetries <= 0 || !OwnAvdtpWantedLocked(link, a, signal))
+        {
+            return false;
+        }
+        a.OwnRetries--;
+        int sent = a.OwnSent;
+        Log.Info("a2dp", $"{link.Address:X12}: sending our AVDTP {(signal == AvdtpSuspend ? "SUSPEND" : "START")} again in {OwnAvdtpRetryDelay.TotalMilliseconds:0} ms ({a.OwnRetries} more after it)");
+        _ = RetryOwnAvdtpAsync(link, a, signal, sent);
+        return true;
+    }
+
+    private async Task RetryOwnAvdtpAsync(Link link, AvdtpState a, byte signal, int sent)
+    {
+        await Task.Delay(OwnAvdtpRetryDelay).ConfigureAwait(false);
+        lock (_gate)
+        {
+            if (link.Avdtp != a || a.OwnSent != sent || a.OwnLabel >= 0
+                || !_links.TryGetValue(link.Handle, out Link? current) || current != link)
+            {
+                return;
+            }
+            if (OwnAvdtpWantedLocked(link, a, signal))
+            {
+                SendOwnAvdtpLocked(link, a, signal, retry: true);
+            }
+            else if (signal == AvdtpSuspend)
+            {
+                EndA2dpRestartLocked(link);
+            }
+        }
+    }
+
+    // A SUSPEND only for a restart after the mic (a voice link handles its own hold), a START only while Windows plays.
+    private static bool OwnAvdtpWantedLocked(Link link, AvdtpState a, byte signal) =>
+        a.Seid > 0 && (signal == AvdtpSuspend
+            ? link.A2dpRestart && link.Voice is null && !link.CallAudio && a.Streaming
+            : !link.A2dpHeld && a.WindowsStreaming && !a.Streaming);
 
     /// <summary>
     /// Holds the pair's A2DP stream for a voice link: true when a SUSPEND went out and the voice link waits for its
@@ -251,18 +307,26 @@ internal sealed partial class HciProxy
         }
     }
 
-    private void SendOwnAvdtpLocked(Link link, AvdtpState a, byte signal)
+    private void SendOwnAvdtpLocked(Link link, AvdtpState a, byte signal, bool retry = false)
     {
-        // A label Windows is unlikely to use next, so its answer is told apart from Windows' own.
-        a.OwnLabel = (a.LastWindowsLabel + 8) & 0x0F;
         int sent = ++a.OwnSent;
-        Log.Info("a2dp", $"{link.Address:X12}: our AVDTP {(signal == AvdtpSuspend ? "SUSPEND" : "START")} for SEID {a.Seid}");
+        // A label Windows is unlikely to use next, so its answer is told apart from Windows' own; our consecutive
+        // commands take different labels, so a late answer to one is not taken for the next.
+        a.OwnLabel = (a.LastWindowsLabel + 8 + (sent & 3)) & 0x0F;
+        a.OwnSignal = signal;
+        if (!retry)
+        {
+            a.OwnRetries = OwnAvdtpRetries;
+        }
+        Log.Info("a2dp", $"{link.Address:X12}: our AVDTP {(signal == AvdtpSuspend ? "SUSPEND" : "START")} for SEID {a.Seid}{(retry ? " (again)" : "")}");
         SendL2capLocked(link, a.SignalRemote, [(byte)(a.OwnLabel << 4), signal, (byte)(a.Seid << 2)]);
         _ = OwnAvdtpTimeoutAsync(link, a, signal, sent);
     }
 
     // No answer in time: the label is freed (else Windows' answer with it would be taken for ours). A SUSPEND counts as
-    // done, so the stream is started again afterwards (a START to a stream that still plays is only refused).
+    // done, so the stream is started again afterwards (a START to a stream that still plays is only refused). A START
+    // is sent again while Windows plays: left unanswered, the stream would count as suspended and no later restart
+    // would run; a START the AirPods did take is answered BAD_STATE, which counts as done.
     private async Task OwnAvdtpTimeoutAsync(Link link, AvdtpState a, byte signal, int sent)
     {
         await Task.Delay(AvdtpAnswerTimeout).ConfigureAwait(false);
@@ -275,6 +339,10 @@ internal sealed partial class HciProxy
             }
             Log.Warn("a2dp", $"{link.Address:X12}: no answer to our AVDTP {(signal == AvdtpSuspend ? "SUSPEND" : "START")}");
             a.OwnLabel = -1;
+            if (signal == AvdtpStart && RetryOwnAvdtpLocked(link, a, signal))
+            {
+                return;
+            }
             if (signal == AvdtpSuspend)
             {
                 a.Streaming = false;
@@ -349,6 +417,10 @@ internal sealed partial class HciProxy
         public int LastWindowsLabel;
         /// <summary>Transaction label of our command waiting for its answer, -1 when none.</summary>
         public int OwnLabel = -1;
+        /// <summary>Signal of our command waiting for its answer (an answer must carry the same).</summary>
+        public byte OwnSignal;
+        /// <summary>Times our current command may still be sent again after a refusal.</summary>
+        public int OwnRetries;
         /// <summary>Our commands sent so far, so a timeout only acts for the command it was started for.</summary>
         public int OwnSent;
     }
