@@ -380,7 +380,7 @@ public sealed class NearbyService : IDisposable
             bool wasBudInCase = pair.BudInCase;
             changed = Update(pair, data, model, batteries);
             nearbyChanged = pair.Nearby != wasNearby;
-            if (((!wasOpen && pair.LidOpen) || (wasBudInCase && !pair.BudInCase)) && Models.FromModelNumber(pair.ModelNumber)?.SingleBattery != true)
+            if (((!wasOpen && pair.LidOpen) || (wasBudInCase && !pair.BudInCase)) && !model.SingleBattery)
             {
                 caseOpened = pair.Address;
             }
@@ -514,6 +514,7 @@ public sealed class NearbyService : IDisposable
                 pair.Present = false;
                 pair.LidOpen = false;
                 pair.CaseOpen = false;
+                pair.BudInCase = false;
                 Log.Info("nearby", $"{Mac.Format(pair.Address)} gone (no adverts for 45 s), offer={pair.Offer?.State.ToString() ?? "none"}");
                 if (pair.Offer is { State: OfferState.Offer or OfferState.Failed or OfferState.Battery })
                 {
@@ -598,6 +599,10 @@ public sealed class NearbyService : IDisposable
             List<KnownDevice> devices = _connections.GetDevices();
             lock (_lock)
             {
+                if (_disposed)
+                {
+                    return;
+                }
                 int generation = ++_generation;
                 bool keysChanged = false;
                 foreach (KnownDevice device in devices)
