@@ -697,3 +697,19 @@ span.wp-menu__glyph {
 .wp-meter__bar.is-on {
   background: var(--text-secondary);
 }
+
+/* Heart rate overlay page */
+.wp-overlay__presets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.wp-overlay__color {
+  inline-size: 44px;
+  block-size: 28px;
+  padding: 0;
+  border: 1px solid var(--wp-border, rgba(128, 128, 128, 0.4));
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+}

@@ -135,6 +135,7 @@ internal sealed partial class TrayApp : ApplicationContext
         _appIcon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!)!;
         _host = new HostWindow(OnColorsChanged, OnDisplayChanged, OnHotKey);
         StartHotkeys();
+        StartHeartOverlay();
         _hideTimer.Tick += OnHideTimer;
         _popupTimer.Tick += OnPopupTimer;
         _tray = new NotifyIcon();
@@ -427,6 +428,10 @@ internal sealed partial class TrayApp : ApplicationContext
             _micStatus = _mic.Status;
         }
         DeviceState? state = session?.State;
+        if ((dirty & (Dirty.Session | Dirty.HeartRate | Dirty.Status)) != 0)
+        {
+            UpdateHeartOverlay(state);
+        }
         TrackModes(session);
         if (state is not null && (dirty & Dirty.Status) != 0)
         {
@@ -908,6 +913,8 @@ internal sealed partial class TrayApp : ApplicationContext
         DestroyPopup();
         DestroyOsd();
         DestroyMain();
+        _heartOverlay?.Dispose();
+        _heartOverlay = null;
         await _mic.StopStreamAsync();
         // After the detach: the Mixer letting go of the mic earlier would START it again with low mic latency.
         await _connections.DisposeAsync();

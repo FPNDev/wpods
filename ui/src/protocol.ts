@@ -89,6 +89,33 @@ export type ListeningMode =
 export type MicSide = 'automatic' | 'left' | 'right';
 export type PressSpeed = 'default' | 'slower' | 'slowest';
 export type HoldDuration = 'default' | 'shorter' | 'shortest';
+export type OverlayStyle = 'heartBpm' | 'bpm' | 'graph';
+export type OverlayColorMode = 'fixed' | 'zones';
+export type OverlayPreset =
+  | 'topLeft'
+  | 'topCenter'
+  | 'topRight'
+  | 'bottomLeft'
+  | 'bottomCenter'
+  | 'bottomRight';
+export type HeartOverlay = {
+  enabled: boolean;
+  // Locked: clicks pass through. Unlocked: drag to move, scroll to resize.
+  locked: boolean;
+  // Percent: 50..300.
+  scale: number;
+  // Percent: 20..100.
+  opacity: number;
+  style: OverlayStyle;
+  colorMode: OverlayColorMode;
+  // '#RRGGBB'.
+  color: string;
+  showUnit: boolean;
+  pulse: boolean;
+  background: boolean;
+  hideWhenNoReading: boolean;
+  autoStart: boolean;
+};
 export type HeartRate =
   'off' | 'starting' | 'streaming' | 'noReading' | 'failed';
 type Settings = {
@@ -271,6 +298,7 @@ type MainInit = { type: 'init' } & Labels &
     micConfig: MicConfig;
     mixer: Mixer;
     hotkeys: Hotkeys;
+    heartOverlay: HeartOverlay;
   };
 
 export type HostToMain =
@@ -296,6 +324,7 @@ export type HostToMain =
   | { type: 'micStage'; slot: MicSlot; id: string | null; state: StageLoad }
   | { type: 'mixer'; mixer: Mixer }
   | { type: 'hotkeys'; hotkeys: Hotkeys }
+  | { type: 'heartOverlay'; heartOverlay: HeartOverlay }
   | { type: 'update'; update: UpdateInfo }
   | { type: 'adapter'; unsupported: boolean }
   | { type: 'restart'; pending: boolean }
@@ -330,6 +359,9 @@ export type MainToHost =
   | { type: 'fitHeight'; height: number }
   // null clears the hotkey.
   | { type: 'setHotkey'; name: HotkeyAction; value: Shortcut | null }
+  // Only the changed fields.
+  | { type: 'setHeartOverlay'; value: Partial<HeartOverlay> }
+  | { type: 'placeHeartOverlay'; name: OverlayPreset }
   | { type: 'setMediaAssist'; name: 'calls' | 'media'; value: boolean }
   | { type: 'setMicSide'; side: MicSide }
   | { type: 'setPressSpeed'; value: PressSpeed }

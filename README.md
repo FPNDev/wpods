@@ -95,6 +95,7 @@ Features show only when your AirPods model supports them. See [Supported AirPods
 - **Personalized Volume** adjusts media volume to your surroundings.
 - **Hearing Assistance** (AirPods Pro 2 and Pro 3): Hearing Aid, plus Media Assist for music, video and calls. Both use the hearing settings from your iPhone or iPad, so set those up there first. Hearing Aid works in Transparency. Media Assist for calls only works when the call uses Hands-Free mode.
 - **Heart rate** (AirPods Pro 3) shows your BPM from the AirPods sensors. Not a medical device.
+- **Heart rate overlay** (AirPods Pro 3) puts your BPM on top of games and apps: pick a spot, size, style (heart, number or live graph) and colour, or unlock it to drag it anywhere. Windowed and borderless games only; exclusive fullscreen hides all overlays.
 
 ### Microphone
 
