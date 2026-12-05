@@ -49,7 +49,8 @@ internal static class Rfcomm
         {
             return 0;
         }
-        return frame[(frame[2] & 1) != 0 ? 3 : 4];
+        int offset = (frame[2] & 1) != 0 ? 3 : 4;
+        return frame.Length > offset ? frame[offset] : (byte)0;
     }
 
     /// <summary>Modem Status command on DLC 0 for <paramref name="dlci"/>: RTC, RTR and DV set.</summary>

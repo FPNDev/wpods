@@ -52,6 +52,7 @@ internal sealed class Updater : IDisposable
     private string _error = "";
     private UpdateStatus _status;
     private bool _working;
+    private bool _disposed;
     private volatile bool _now;
 
     public Updater(Action changed)
@@ -76,7 +77,11 @@ internal sealed class Updater : IDisposable
     /// <summary>Auto-install new versions (Setup's checkbox, then the app's switch); on when not set.</summary>
     public static bool Auto
     {
-        get => Registry.LocalMachine.OpenSubKey(RadioDriver.StateKey)?.GetValue("AutoUpdate") is not int v || v != 0;
+        get
+        {
+            using RegistryKey? key = Registry.LocalMachine.OpenSubKey(RadioDriver.StateKey);
+            return key?.GetValue("AutoUpdate") is not int v || v != 0;
+        }
         set
         {
             using RegistryKey key = Registry.LocalMachine.CreateSubKey(RadioDriver.StateKey);
@@ -112,7 +117,10 @@ internal sealed class Updater : IDisposable
     /// <summary>"Update now": downloads if needed and installs at once (Bluetooth pauses for a few seconds).</summary>
     public void UpdateNow()
     {
-        _now = true;
+        lock (_lock)
+        {
+            _now = true;
+        }
         _ = RunAsync();
     }
 
@@ -128,6 +136,10 @@ internal sealed class Updater : IDisposable
 
     public void Dispose()
     {
+        lock (_lock)
+        {
+            _disposed = true;
+        }
         _timer.Dispose();
         _http.Dispose();
     }
@@ -186,80 +198,104 @@ internal sealed class Updater : IDisposable
     {
         lock (_lock)
         {
-            if (_working)
+            if (_working || _disposed)
             {
                 return;
             }
             _working = true;
         }
-        try
+        while (true)
         {
-            RemoveLeftovers();
-            SetStatus(UpdateStatus.Checking);
-            try
-            {
-                await CheckAsync().ConfigureAwait(false);
-            }
-            catch (Exception e) when (_now && Staged() is { } offline && offline.Version > Current && e is HttpRequestException
-                or TaskCanceledException or IOException or JsonException or KeyNotFoundException or InvalidOperationException)
-            {
-                // "Update now" without a working check (e.g. offline): the verified update already downloaded installs.
-                Log.Warn("update", $"check failed ({e.GetType().Name}: {e.Message}); installing the downloaded {offline.Version}");
-                lock (_lock)
-                {
-                    _available = offline.Version;
-                }
-            }
-            Version? version = State.Available;
-            if (version is null || (!_now && !Auto))
-            {
-                return;
-            }
-            (Version Version, string File, string Sha256)? found = Staged();
-            if (found is not { } current || current.Version != version)
-            {
-                SetStatus(UpdateStatus.Downloading);
-                found = await DownloadAsync(version).ConfigureAwait(false);
-            }
-            if (found is not { } staged)
-            {
-                return;
-            }
-            if (!_now)
-            {
-                Log.Info("update", $"{version} ready; installs the next time WPods starts");
-                return;
-            }
-            // Where the app runs is recorded before it hears "installing" (it closes at once).
-            RecordAppSessions();
-            SetStatus(UpdateStatus.Installing);
-            if (!Launch(staged, appRunning: true, SetupFailed))
-            {
-                SetupFailed();
-            }
-        }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException or UnauthorizedAccessException
-            or JsonException or KeyNotFoundException or InvalidOperationException)
-        {
-            Log.Warn("update", $"failed: {e.GetType().Name}: {e.Message}; next try in {RetryDelay.TotalMinutes:0} minutes");
-            if (State.Status == UpdateStatus.Downloading)
-            {
-                SetError("D1");
-            }
-            _timer.Change(RetryDelay, CheckInterval);
-        }
-        finally
-        {
+            bool nowAtStart;
             lock (_lock)
             {
-                _working = false;
-                _now = false;
-                if (_status != UpdateStatus.Installing)
+                nowAtStart = _now;
+            }
+            try
+            {
+                RemoveLeftovers();
+                SetStatus(UpdateStatus.Checking);
+                try
                 {
-                    _status = Staged() is { } s && s.Version > Current ? UpdateStatus.Ready : UpdateStatus.Idle;
+                    await CheckAsync().ConfigureAwait(false);
+                }
+                catch (Exception e) when (_now && Staged() is { } offline && offline.Version > Current && e is HttpRequestException
+                    or TaskCanceledException or IOException or JsonException or KeyNotFoundException or InvalidOperationException)
+                {
+                    // "Update now" without a working check (e.g. offline): the verified update already downloaded installs.
+                    Log.Warn("update", $"check failed ({e.GetType().Name}: {e.Message}); installing the downloaded {offline.Version}");
+                    lock (_lock)
+                    {
+                        _available = offline.Version;
+                    }
+                }
+                Version? version = State.Available;
+                if (version is null || (!_now && !Auto))
+                {
+                    // Handled in finally; re-runs if UpdateNow() arrived after this check.
+                }
+                else
+                {
+                    (Version Version, string File, string Sha256)? found = Staged();
+                    if (found is not { } current || current.Version != version)
+                    {
+                        SetStatus(UpdateStatus.Downloading);
+                        found = await DownloadAsync(version).ConfigureAwait(false);
+                    }
+                    if (found is { } staged)
+                    {
+                        if (!_now)
+                        {
+                            Log.Info("update", $"{version} ready; installs the next time WPods starts");
+                        }
+                        else
+                        {
+                            // Where the app runs is recorded before it hears "installing" (it closes at once).
+                            RecordAppSessions();
+                            SetStatus(UpdateStatus.Installing);
+                            if (!Launch(staged, appRunning: true, SetupFailed))
+                            {
+                                SetupFailed();
+                            }
+                        }
+                    }
                 }
             }
-            _changed();
+            catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException or UnauthorizedAccessException
+                or JsonException or KeyNotFoundException or InvalidOperationException)
+            {
+                Log.Warn("update", $"failed: {e.GetType().Name}: {e.Message}; next try in {RetryDelay.TotalMinutes:0} minutes");
+                if (State.Status == UpdateStatus.Downloading)
+                {
+                    SetError("D1");
+                }
+                lock (_lock)
+                {
+                    if (!_disposed)
+                    {
+                        _timer.Change(RetryDelay, CheckInterval);
+                    }
+                }
+            }
+            bool rerun;
+            lock (_lock)
+            {
+                rerun = !nowAtStart && _now && !_disposed && _status != UpdateStatus.Installing;
+                if (!rerun)
+                {
+                    _working = false;
+                    _now = false;
+                    if (_status != UpdateStatus.Installing)
+                    {
+                        _status = Staged() is { } s && s.Version > Current ? UpdateStatus.Ready : UpdateStatus.Idle;
+                    }
+                }
+            }
+            if (!rerun)
+            {
+                _changed();
+                return;
+            }
         }
     }
 
@@ -470,13 +506,15 @@ internal sealed class Updater : IDisposable
 
     private static (Version Version, string File, string Sha256)? Staged()
     {
-        string[]? parts = (Registry.LocalMachine.OpenSubKey(RadioDriver.StateKey)?.GetValue(StagedValue) as string)?.Split('|');
+        using RegistryKey? key = Registry.LocalMachine.OpenSubKey(RadioDriver.StateKey);
+        string[]? parts = (key?.GetValue(StagedValue) as string)?.Split('|');
         return parts is { Length: 3 } && Version.TryParse(parts[0], out Version? v) && File.Exists(parts[1]) ? (v, parts[1], parts[2]) : null;
     }
 
     private static int AttemptsFor(Version? version)
     {
-        string[]? parts = (Registry.LocalMachine.OpenSubKey(RadioDriver.StateKey)?.GetValue(AttemptsValue) as string)?.Split('|');
+        using RegistryKey? key = Registry.LocalMachine.OpenSubKey(RadioDriver.StateKey);
+        string[]? parts = (key?.GetValue(AttemptsValue) as string)?.Split('|');
         return version is not null && parts is { Length: 2 } && parts[0] == version.ToString() && int.TryParse(parts[1], out int n) ? n : 0;
     }
 

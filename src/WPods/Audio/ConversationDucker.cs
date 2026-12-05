@@ -35,6 +35,8 @@ public sealed unsafe partial class ConversationDucker : IDisposable
     private static readonly Guid MmDeviceEnumeratorInterface = new("A95664D2-9614-4F35-A746-DE8DB63617E6");
     private static readonly Guid AudioEndpointVolumeInterface = new("5CDF2C82-841E-4546-9722-0CF74078229A");
 
+    private readonly ConnectionManager _connections;
+    private readonly MicPipeline _mic;
     private readonly SettingsStore _settings;
     private readonly Lock _lock = new();
     private readonly Timer _quiet;
@@ -44,6 +46,7 @@ public sealed unsafe partial class ConversationDucker : IDisposable
     private volatile bool _capturing; // an app captures from the virtual mic
     private volatile int _percent; // DuckPercent of the last volume set
     // Under _lock (COM work runs on thread-pool threads, which are MTA).
+    private bool _disposed;
     private void* _enumerator;
     private void* _volume;
     private float _start;
@@ -53,6 +56,8 @@ public sealed unsafe partial class ConversationDucker : IDisposable
 
     public ConversationDucker(ConnectionManager connections, MicPipeline mic)
     {
+        _connections = connections;
+        _mic = mic;
         _settings = connections.Settings;
         _quiet = new Timer(static s => ((ConversationDucker)s!).OnQuiet(), this, Timeout.Infinite, Timeout.Infinite);
         connections.Attached += OnAttached;
@@ -75,11 +80,33 @@ public sealed unsafe partial class ConversationDucker : IDisposable
     /// <summary>Restores the volume synchronously (call on exit).</summary>
     public void Dispose()
     {
-        Volatile.Write(ref _pending, RestoreRequest);
+        _connections.Attached -= OnAttached;
+        _connections.Detached -= OnDetached;
+        _settings.HostSettingsChanged -= OnHostSettingsChanged;
+        _mic.CaptureChanged -= OnCaptureChanged;
+        if (Interlocked.Exchange(ref _session, null) is { } session)
+        {
+            session.Changed -= OnChanged;
+        }
         // Waited on a thread-pool thread: the COM objects were created in the MTA.
-        Task.Run(Run).Wait();
-        // Last: the restore ends the episode through _quiet. A later OnQuiet only queues a Run that finds nothing active.
-        _quiet.Dispose();
+        Task.Run(() =>
+        {
+            lock (_lock)
+            {
+                if (_disposed)
+                {
+                    return;
+                }
+                _disposed = true;
+                Restore();
+                if (_enumerator is not null)
+                {
+                    Release(_enumerator);
+                    _enumerator = null;
+                }
+                _quiet.Dispose();
+            }
+        }).Wait();
     }
 
     private void OnAttached(AapSession session)
@@ -168,6 +195,10 @@ public sealed unsafe partial class ConversationDucker : IDisposable
     {
         lock (_lock)
         {
+            if (_disposed)
+            {
+                return;
+            }
             int request = Interlocked.Exchange(ref _pending, NoRequest);
             bool reapply = Interlocked.Exchange(ref _reapply, false);
             if (request == RestoreRequest)
@@ -323,7 +354,10 @@ public sealed unsafe partial class ConversationDucker : IDisposable
 
     private void EndEpisode()
     {
-        _quiet.Change(Timeout.Infinite, Timeout.Infinite);
+        if (!_disposed)
+        {
+            _quiet.Change(Timeout.Infinite, Timeout.Infinite);
+        }
         Release(_volume);
         _volume = null;
         _set = float.NaN;

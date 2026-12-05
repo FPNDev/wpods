@@ -29,10 +29,11 @@ internal sealed partial class HciProxy
         {
             bool drop = true;
             bool any = false;
+            List<(Link Link, AvdtpState State, byte Label, byte Signal)>? answers = null;
             ForEachPacket(packets, (handle, pb, payload) =>
             {
                 any = true;
-                if (!_links.TryGetValue(handle, out Link? link) || !OnWindowsPacketLocked(link, pb, payload))
+                if (!_links.TryGetValue(handle, out Link? link) || !OnWindowsPacketLocked(link, pb, payload, ref answers))
                 {
                     drop = false;
                 }
@@ -41,13 +42,20 @@ internal sealed partial class HciProxy
             {
                 return false;
             }
+            if (answers is not null)
+            {
+                foreach ((Link link, AvdtpState a, byte label, byte signal) in answers)
+                {
+                    AnswerWindowsLocked(link, a, label, signal);
+                }
+            }
             ForEachPacket(packets, (handle, _, _) => CompleteDroppedLocked(handle));
             return true;
         }
     }
 
     // True when the packet is dropped.
-    private bool OnWindowsPacketLocked(Link link, int pb, ReadOnlySpan<byte> payload)
+    private bool OnWindowsPacketLocked(Link link, int pb, ReadOnlySpan<byte> payload, ref List<(Link Link, AvdtpState State, byte Label, byte Signal)>? answers)
     {
         if (pb == 1)
         {
@@ -93,7 +101,7 @@ internal sealed partial class HciProxy
                 a.WindowsStreaming = true;
                 if (link.A2dpHeld)
                 {
-                    AnswerWindowsLocked(link, a, label, signal);
+                    (answers ??= []).Add((link, a, label, signal));
                     return true;
                 }
                 a.Streaming = true;
@@ -102,7 +110,7 @@ internal sealed partial class HciProxy
                 a.WindowsStreaming = false;
                 if (link.A2dpHeld)
                 {
-                    AnswerWindowsLocked(link, a, label, signal);
+                    (answers ??= []).Add((link, a, label, signal));
                     return true;
                 }
                 a.Streaming = false;
@@ -115,7 +123,7 @@ internal sealed partial class HciProxy
         return false;
     }
 
-    // L2CAP Connection Request / Response from Windows: which channels carry AVDTP (signaling first, then media).
+    // L2CAP Connection Request / Response and Disconnection from Windows: which channels carry AVDTP (signaling first, then media).
     private void NoteWindowsSignalingLocked(Link link, ReadOnlySpan<byte> sig)
     {
         for (int at = 0; at + 4 <= sig.Length;)
@@ -133,6 +141,14 @@ internal sealed partial class HciProxy
             {
                 // Windows accepted the AirPods' AVDTP channel: DCID is Windows' end, SCID theirs.
                 AddAvdtpChannel(link, BinaryPrimitives.ReadUInt16LittleEndian(d), BinaryPrimitives.ReadUInt16LittleEndian(d[2..]));
+            }
+            else if (code == 0x06 && d.Length >= 4)
+            {
+                RemoveAvdtpChannelLocked(link, BinaryPrimitives.ReadUInt16LittleEndian(d[2..]));
+            }
+            else if (code == 0x07 && d.Length >= 2)
+            {
+                RemoveAvdtpChannelLocked(link, BinaryPrimitives.ReadUInt16LittleEndian(d));
             }
             at += 4 + length;
         }
@@ -174,6 +190,10 @@ internal sealed partial class HciProxy
             }
             else
             {
+                if (code == 0x06)
+                {
+                    RemoveAvdtpChannelLocked(link, BinaryPrimitives.ReadUInt16LittleEndian(d));
+                }
                 NoteInboundRfcommLocked(link, code, id, d);
             }
         }
@@ -189,8 +209,31 @@ internal sealed partial class HciProxy
             Log.Info("a2dp", $"{link.Address:X12}: AVDTP signaling 0x{local:X4}/0x{remote:X4}");
             return;
         }
+        a.MediaLocal = local;
         a.MediaRemote = remote;
         Log.Info("a2dp", $"{link.Address:X12}: AVDTP media 0x{local:X4}/0x{remote:X4}");
+    }
+
+    private void RemoveAvdtpChannelLocked(Link link, ushort local)
+    {
+        if (link.Avdtp is not { } a || local == 0)
+        {
+            return;
+        }
+        if (local == a.MediaLocal)
+        {
+            a.MediaLocal = 0;
+            a.MediaRemote = 0;
+            a.Streaming = false;
+            a.WindowsStreaming = false;
+            Log.Info("a2dp", $"{link.Address:X12}: AVDTP media 0x{local:X4} closed");
+        }
+        else if (local == a.SignalLocal)
+        {
+            link.Avdtp = null;
+            EndA2dpRestartLocked(link);
+            Log.Info("a2dp", $"{link.Address:X12}: AVDTP signaling 0x{local:X4} closed");
+        }
     }
 
     // An inbound AVDTP response to our own SUSPEND or START: never reaches Windows.
@@ -339,6 +382,7 @@ internal sealed partial class HciProxy
     {
         public ushort SignalLocal;
         public ushort SignalRemote;
+        public ushort MediaLocal;
         public ushort MediaRemote;
         /// <summary>ACP SEID of the stream (the AirPods' sink endpoint).</summary>
         public byte Seid;

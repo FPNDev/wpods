@@ -970,12 +970,12 @@ internal sealed class Engine
         var mic = new MicDevice(address, name, hd);
         using (RegistryKey names = Registry.LocalMachine.CreateSubKey(RadioDriver.StateKey + @"\MicNames"))
         {
-            // Windows keeps the name it saw first for a device; a renamed pair needs its old device nodes removed.
-            if (names.GetValue(mic.Serial) is string old && old != name)
+            // Windows keeps the name it saw first for a device; a renamed pair (or A2DP/HD switch) needs its old device nodes removed.
+            if (names.GetValue(mic.Serial) is string old && old != mic.Product)
             {
                 MicDevice.ForgetDevnodes(mic.Serial);
             }
-            names.SetValue(mic.Serial, name);
+            names.SetValue(mic.Serial, mic.Product);
         }
         string bus = NextBusId();
         byte[] info = UsbIp.DeviceInfo(bus, mic.Device, mic.Config, 2);

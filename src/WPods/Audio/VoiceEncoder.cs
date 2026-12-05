@@ -111,6 +111,7 @@ internal sealed class VoiceEncoder : IDisposable
         catch
         {
             FreeEncoder();
+            _wake.Dispose();
             throw;
         }
         _thread = new Thread(Run) { IsBackground = true, Name = "voice downlink" };

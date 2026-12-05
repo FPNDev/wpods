@@ -594,7 +594,17 @@ internal sealed partial class TrayApp
         _osdTimer.Stop();
         _osdSuspendPending = false;
         ArmOsd(window);
+        SendOsdInit(window.Pane);
         window.Pane.Post(_osdMessage);
+    }
+
+    private void SendOsdInit(WebPane pane)
+    {
+        Utf8JsonWriter w = _writer.Begin("init");
+        MessageWriter.WriteLocale(w, _locale);
+        WritePrefs(w);
+        w.WriteBoolean("visible", _osdShown);
+        pane.Post(_writer.End());
     }
 
     // A WebView2 paints only in a shown window, so the window is shown cloaked until the page reports its first frame
@@ -656,11 +666,7 @@ internal sealed partial class TrayApp
         switch (m.Type)
         {
             case "ready":
-                Utf8JsonWriter w = _writer.Begin("init");
-                MessageWriter.WriteLocale(w, _locale);
-                WritePrefs(w);
-                w.WriteBoolean("visible", _osdShown);
-                pane.Post(_writer.End());
+                SendOsdInit(pane);
                 if (_osdMessage is not null)
                 {
                     pane.Post(_osdMessage);

@@ -212,7 +212,7 @@ internal sealed class AapPipeServer(HciProxy hci)
 internal sealed class MicPipeServer(Engine engine)
 {
     private readonly Lock _lock = new();
-    private NamedPipeServerStream? _client;
+    private System.Threading.Channels.Channel<byte[]>? _client;
 
     public Task RunAsync(CancellationToken stop) => Pipes.AcceptAsync(Protocol.MicPipe, 1, p => ServeAsync(p, stop), stop);
 
@@ -221,33 +221,25 @@ internal sealed class MicPipeServer(Engine engine)
     {
         lock (_lock)
         {
-            if (_client is { } c)
-            {
-                TrySend(c, capturing);
-            }
-        }
-    }
-
-    private static void TrySend(NamedPipeServerStream pipe, bool capturing)
-    {
-        try
-        {
-            pipe.Write([Protocol.MicCapture, capturing ? (byte)1 : (byte)0]);
-        }
-        catch (Exception e) when (e is IOException or ObjectDisposedException or InvalidOperationException)
-        {
-            // The read loop sees the closed pipe.
+            _client?.Writer.TryWrite([Protocol.MicCapture, capturing ? (byte)1 : (byte)0]);
         }
     }
 
     private async Task ServeAsync(NamedPipeServerStream pipe, CancellationToken stop)
     {
+        var channel = System.Threading.Channels.Channel.CreateBounded<byte[]>(new System.Threading.Channels.BoundedChannelOptions(8)
+        {
+            FullMode = System.Threading.Channels.BoundedChannelFullMode.DropOldest,
+            SingleReader = true,
+        });
         lock (_lock)
         {
-            _client = pipe;
-            TrySend(pipe, engine.MicCapturing);
+            _client = channel;
+            channel.Writer.TryWrite([Protocol.MicCapture, engine.MicCapturing ? (byte)1 : (byte)0]);
         }
         Log.Info("mic", "app connected");
+        using var done = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        Task writer = WriteLoopAsync(pipe, channel.Reader, done.Token);
         try
         {
             var buffer = new byte[1 + 8 + Protocol.MaxPcm];
@@ -273,12 +265,30 @@ internal sealed class MicPipeServer(Engine engine)
         {
             lock (_lock)
             {
-                if (_client == pipe)
+                if (_client == channel)
                 {
                     _client = null;
                 }
             }
+            channel.Writer.TryComplete();
+            await done.CancelAsync().ConfigureAwait(false);
+            await writer.ConfigureAwait(false);
             Log.Info("mic", "app disconnected");
+        }
+    }
+
+    private static async Task WriteLoopAsync(NamedPipeServerStream pipe, System.Threading.Channels.ChannelReader<byte[]> reader, CancellationToken cancel)
+    {
+        try
+        {
+            await foreach (byte[] m in reader.ReadAllAsync(cancel).ConfigureAwait(false))
+            {
+                await pipe.WriteAsync(m, cancel).ConfigureAwait(false);
+            }
+        }
+        catch (Exception e) when (e is IOException or ObjectDisposedException or InvalidOperationException or OperationCanceledException)
+        {
+            // The read loop sees the closed pipe.
         }
     }
 }
@@ -287,7 +297,7 @@ internal sealed class MicPipeServer(Engine engine)
 internal sealed class StatusPipeServer(Engine engine)
 {
     private readonly Lock _lock = new();
-    private readonly List<NamedPipeServerStream> _clients = [];
+    private readonly List<System.Threading.Channels.Channel<byte[]>> _clients = [];
 
     public Task RunAsync(CancellationToken stop) => Pipes.AcceptAsync(Protocol.StatusPipe, NamedPipeServerStream.MaxAllowedServerInstances, p => ServeAsync(p, stop), stop);
 
@@ -299,9 +309,9 @@ internal sealed class StatusPipeServer(Engine engine)
     {
         lock (_lock)
         {
-            foreach (NamedPipeServerStream c in _clients)
+            foreach (System.Threading.Channels.Channel<byte[]> c in _clients)
             {
-                TrySend(c, m);
+                c.Writer.TryWrite(m);
             }
         }
     }
@@ -326,13 +336,16 @@ internal sealed class StatusPipeServer(Engine engine)
         return m;
     }
 
-    private static void TrySend(NamedPipeServerStream pipe, byte[] m)
+    private static async Task WriteLoopAsync(NamedPipeServerStream pipe, System.Threading.Channels.ChannelReader<byte[]> reader, CancellationToken cancel)
     {
         try
         {
-            pipe.Write(m);
+            await foreach (byte[] m in reader.ReadAllAsync(cancel).ConfigureAwait(false))
+            {
+                await pipe.WriteAsync(m, cancel).ConfigureAwait(false);
+            }
         }
-        catch (Exception e) when (e is IOException or ObjectDisposedException or InvalidOperationException)
+        catch (Exception e) when (e is IOException or ObjectDisposedException or InvalidOperationException or OperationCanceledException)
         {
             // The read loop sees the closed pipe.
         }
@@ -340,13 +353,20 @@ internal sealed class StatusPipeServer(Engine engine)
 
     private async Task ServeAsync(NamedPipeServerStream pipe, CancellationToken stop)
     {
+        var channel = System.Threading.Channels.Channel.CreateBounded<byte[]>(new System.Threading.Channels.BoundedChannelOptions(32)
+        {
+            FullMode = System.Threading.Channels.BoundedChannelFullMode.DropOldest,
+            SingleReader = true,
+        });
         lock (_lock)
         {
-            _clients.Add(pipe);
+            _clients.Add(channel);
             (ServiceState state, string detail) = engine.State;
-            TrySend(pipe, Message(state, detail));
-            TrySend(pipe, UpdateMessage());
+            channel.Writer.TryWrite(Message(state, detail));
+            channel.Writer.TryWrite(UpdateMessage());
         }
+        using var done = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        Task writer = WriteLoopAsync(pipe, channel.Reader, done.Token);
         try
         {
             var buffer = new byte[64];
@@ -384,8 +404,11 @@ internal sealed class StatusPipeServer(Engine engine)
         {
             lock (_lock)
             {
-                _clients.Remove(pipe);
+                _clients.Remove(channel);
             }
+            channel.Writer.TryComplete();
+            await done.CancelAsync().ConfigureAwait(false);
+            await writer.ConfigureAwait(false);
         }
     }
 }

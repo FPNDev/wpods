@@ -204,6 +204,10 @@ export const beginDisconnect = (id: DeviceId): void => {
   }
 };
 
+export const cancelDisconnect = (id: DeviceId): void => {
+  disconnecting.delete(id);
+};
+
 const applyDevices = (devices: Device[], attached: DeviceId | null): void => {
   lastDevices = devices;
   store.devices = [];

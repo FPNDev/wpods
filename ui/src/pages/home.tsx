@@ -27,6 +27,7 @@ import type {
 } from '../protocol';
 import {
   beginDisconnect,
+  cancelDisconnect,
   capsOf,
   current,
   effectiveMode,
@@ -483,6 +484,9 @@ export const createHome = (ctx: Ctx): Page => {
                 );
                 post({ type: 'disconnect', id: d.id });
               } else {
+                if (d.conn !== 'connecting') {
+                  cancelDisconnect(d.id);
+                }
                 post({
                   type: d.conn === 'connecting' ? 'cancel' : 'connect',
                   id: d.id,

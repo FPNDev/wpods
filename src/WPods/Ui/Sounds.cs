@@ -128,6 +128,7 @@ internal static class Sounds
                 }
                 if (_playing is { } previous)
                 {
+                    _playing = null;
                     Close(previous);
                 }
                 Marshal.ThrowExceptionForHR(client.Start());

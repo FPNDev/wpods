@@ -516,15 +516,19 @@ int32_t __stdcall wpn_media_pause_all(void)
                 release_watch(watch);
                 watch = nullptr;
             }
-            AcquireSRWLockExclusive(&g_watchLock);
-            replaced = g_watch;
-            g_watch = watch;
-            g_generation = generation;
-            g_pausedApps.insert(g_pausedApps.end(), paused.begin(), paused.end());
-            g_fewestPlaying = playing;
-            g_dirty = false;
-            g_resubscribe = false;
-            ReleaseSRWLockExclusive(&g_watchLock);
+            {
+                struct WatchLock {
+                    WatchLock() { AcquireSRWLockExclusive(&g_watchLock); }
+                    ~WatchLock() { ReleaseSRWLockExclusive(&g_watchLock); }
+                } lock;
+                replaced = g_watch;
+                g_watch = watch;
+                g_generation = generation;
+                g_pausedApps.insert(g_pausedApps.end(), paused.begin(), paused.end());
+                g_fewestPlaying = playing;
+                g_dirty = false;
+                g_resubscribe = false;
+            }
             if (watch) {
                 // Replays an event dropped before the commit (e.g. a paused session leaving Playing after the
                 // baseline read). After unlocking: on_media_event takes g_watchLock. g_mediaLock stays held, so the

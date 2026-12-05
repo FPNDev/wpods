@@ -53,11 +53,11 @@ internal sealed unsafe class VoiceDecoder : IDisposable
 
     private readonly VoiceLink _link;
     private readonly Kind _kind;
-    private readonly byte[] _buffer = new byte[BufferBytes];
+    private byte[] _buffer = new byte[BufferBytes];
     private int _start;
     private int _end;
     // The unit taken from the buffer (with its header, if any), decoded once the units lost before it are concealed.
-    private readonly byte[] _unit;
+    private byte[] _unit;
     private int _unitLength;
     private int _header;
     private bool _held;
@@ -178,6 +178,10 @@ internal sealed unsafe class VoiceDecoder : IDisposable
         _buffer.AsSpan(_start, _end - _start).CopyTo(_buffer);
         _end -= _start;
         _start = 0;
+        if (_end + data.Length > _buffer.Length)
+        {
+            Array.Resize(ref _buffer, _end + data.Length);
+        }
         data.CopyTo(_buffer.AsSpan(_end));
         _end += data.Length;
     }
@@ -298,6 +302,10 @@ internal sealed unsafe class VoiceDecoder : IDisposable
 
     private void Hold(int offset, int length, int consumed, int header)
     {
+        if (length > _unit.Length)
+        {
+            _unit = new byte[length];
+        }
         _buffer.AsSpan(offset, length).CopyTo(_unit);
         _unitLength = length;
         _header = header;

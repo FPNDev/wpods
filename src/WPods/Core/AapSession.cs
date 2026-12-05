@@ -482,6 +482,10 @@ public sealed class AapSession : IAsyncDisposable
             }
             if (on)
             {
+                if (_life.IsCancellationRequested)
+                {
+                    return false;
+                }
                 SetHeartRateStatus(HeartRateStatus.Starting, clearReading: false);
                 var cts = CancellationTokenSource.CreateLinkedTokenSource(_life.Token);
                 _heartRateCts = cts;
@@ -517,13 +521,23 @@ public sealed class AapSession : IAsyncDisposable
                 Log.Info("aap", $"RX 0x58 audio x{_audioCount} over {Environment.TickCount64 - _audioWindowStart} ms");
                 _audioCount = 0;
             }
+            await _heartRateGate.WaitAsync().ConfigureAwait(false);
             try
             {
-                await _heartRateTask.ConfigureAwait(false);
+                try
+                {
+                    await _heartRateTask.ConfigureAwait(false);
+                }
+                catch (Exception e)
+                {
+                    Log.Error("aap", "heart rate task failed", e);
+                }
+                _heartRateCts?.Dispose();
+                _heartRateCts = null;
             }
-            catch (Exception e)
+            finally
             {
-                Log.Error("aap", "heart rate task failed", e);
+                _heartRateGate.Release();
             }
             // Queued settings writes finish before the session is gone (RunSaves logs its own errors).
             Task saves;
@@ -536,8 +550,15 @@ public sealed class AapSession : IAsyncDisposable
         finally
         {
             // Always: the service allows one client per channel (170), a leaked pipe fails every re-attach.
-            _heartRateCts?.Dispose();
-            await _stream.DisposeAsync().ConfigureAwait(false);
+            await _writeGate.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                await _stream.DisposeAsync().ConfigureAwait(false);
+            }
+            finally
+            {
+                _writeGate.Release();
+            }
         }
     }
 

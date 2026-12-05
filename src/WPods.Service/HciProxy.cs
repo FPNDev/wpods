@@ -277,6 +277,7 @@ internal sealed partial class HciProxy
                 if (OnEventLocked(_event[.._eventHave]) is { } keep)
                 {
                     _eventsOut.Add(keep);
+                    _eventsOut.End();
                 }
                 _eventHave = 0;
             }

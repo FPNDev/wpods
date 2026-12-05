@@ -447,7 +447,8 @@ internal sealed unsafe partial class IsoPipe
     private readonly nint _descriptors;
     private readonly nint _registration;
     private readonly nint[] _overlapped = new nint[Slots];
-    private readonly BlockingCollection<(Urb Urb, int Slot, long End)> _pending = new(Slots - 1);
+    private readonly SemaphoreSlim _slots = new(Slots, Slots);
+    private readonly BlockingCollection<(Urb Urb, int Slot, long End)> _pending = new(Slots);
     private readonly Action<Urb, int, IsoResult?> _done;
     private readonly Thread _completer;
     private readonly bool _continuousOut;
@@ -472,6 +473,7 @@ internal sealed unsafe partial class IsoPipe
         _bytesPerInterval = WinUsbDevice.MaxBytesPerInterval(iface, pipe);
         if (_bytesPerInterval == 0)
         {
+            _slots.Dispose();
             throw new InvalidOperationException($"pipe 0x{pipe:X2} has no bandwidth in the current alternate setting");
         }
         _buffer = (nint)NativeMemory.Alloc(Slots * SlotSize);
@@ -498,8 +500,6 @@ internal sealed unsafe partial class IsoPipe
     /// <summary>Called under RadioLink's iso lock (Windows' URBs and the service's own silence).</summary>
     public void Submit(Urb u)
     {
-        int slot = _next;
-        _next = (_next + 1) % Slots;
         int length = u.In ? u.Packets * _bytesPerInterval : u.Data.Length;
         if (length > SlotSize || u.Packets > MaxPackets)
         {
@@ -507,6 +507,15 @@ internal sealed unsafe partial class IsoPipe
             _done(u, UsbIp.EOVERFLOW, null);
             return;
         }
+        _slots.Wait();
+        if (_closing)
+        {
+            _slots.Release();
+            _done(u, UsbIp.ECONNRESET, null);
+            return;
+        }
+        int slot = _next;
+        _next = (_next + 1) % Slots;
         nint ov = _overlapped[slot];
         ResetEvent(*(nint*)(ov + 24));
         *(long*)ov = 0;
@@ -537,6 +546,7 @@ internal sealed unsafe partial class IsoPipe
         {
             Log.Warn("usb", $"iso 0x{_pipe:X2} submit failed, Win32 error {error}");
             _streaming = false;
+            _slots.Release();
             _done(u, UsbIp.EPROTO, null);
             return;
         }
@@ -630,41 +640,56 @@ internal sealed unsafe partial class IsoPipe
     {
         foreach ((Urb u, int slot, long end) in _pending.GetConsumingEnumerable())
         {
-            bool ok = WinUsb_GetOverlappedResult(Interface, u.Overlapped, out _, true);
-            int error = ok ? 0 : Marshal.GetLastPInvokeError();
-            u.Running = false;
-            if (!ok)
+            int statusCode;
+            IsoResult? result = null;
+            try
             {
-                if (error != WinUsbDevice.ErrorAborted && ++_failed <= 3)
+                bool ok = WinUsb_GetOverlappedResult(Interface, u.Overlapped, out _, true);
+                int error = ok ? 0 : Marshal.GetLastPInvokeError();
+                u.Running = false;
+                if (!ok)
                 {
-                    Log.Warn("usb", $"iso 0x{_pipe:X2} transfer failed, Win32 error {error}");
+                    if (error != WinUsbDevice.ErrorAborted && ++_failed <= 3)
+                    {
+                        Log.Warn("usb", $"iso 0x{_pipe:X2} transfer failed, Win32 error {error}");
+                    }
+                    _streaming = false;
+                    statusCode = error == WinUsbDevice.ErrorAborted ? UsbIp.ECONNRESET : UsbIp.EPROTO;
                 }
-                _streaming = false;
-                _done(u, error == WinUsbDevice.ErrorAborted ? UsbIp.ECONNRESET : UsbIp.EPROTO, null);
-                continue;
+                else
+                {
+                    _urbs++;
+                    statusCode = 0;
+                    if (!u.In)
+                    {
+                        WaitForFrame(end);
+                        result = u.Internal ? null : OutResult(u);
+                    }
+                    else
+                    {
+                        int n = u.Packets;
+                        var data = new byte[n * _bytesPerInterval];
+                        Marshal.Copy(_buffer + (slot * SlotSize), data, 0, data.Length);
+                        var offsets = new int[n];
+                        var actual = new int[n];
+                        var status = new int[n];
+                        // USBD_ISO_PACKET_DESCRIPTOR: Offset u32, Length u32, Status i32.
+                        int* d = (int*)(_descriptors + (slot * MaxPackets * 12));
+                        for (int i = 0; i < n; i++)
+                        {
+                            offsets[i] = d[3 * i];
+                            actual[i] = d[(3 * i) + 1];
+                            status[i] = d[(3 * i) + 2];
+                        }
+                        result = new IsoResult(data, offsets, actual, status);
+                    }
+                }
             }
-            _urbs++;
-            if (!u.In)
+            finally
             {
-                WaitForFrame(end);
-                _done(u, 0, u.Internal ? null : OutResult(u));
-                continue;
+                _slots.Release();
             }
-            int n = u.Packets;
-            var data = new byte[n * _bytesPerInterval];
-            Marshal.Copy(_buffer + (slot * SlotSize), data, 0, data.Length);
-            var offsets = new int[n];
-            var actual = new int[n];
-            var status = new int[n];
-            // USBD_ISO_PACKET_DESCRIPTOR: Offset u32, Length u32, Status i32.
-            int* d = (int*)(_descriptors + (slot * MaxPackets * 12));
-            for (int i = 0; i < n; i++)
-            {
-                offsets[i] = d[3 * i];
-                actual[i] = d[(3 * i) + 1];
-                status[i] = d[(3 * i) + 2];
-            }
-            _done(u, 0, new IsoResult(data, offsets, actual, status));
+            _done(u, statusCode, result);
         }
     }
 
@@ -681,6 +706,7 @@ internal sealed unsafe partial class IsoPipe
         }
         NativeMemory.Free((void*)_buffer);
         NativeMemory.Free((void*)_descriptors);
+        _slots.Dispose();
     }
 
     [LibraryImport("kernelbase.dll")]

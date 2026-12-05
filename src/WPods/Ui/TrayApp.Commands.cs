@@ -630,7 +630,7 @@ internal sealed partial class TrayApp
             }
             return true;
         }
-        catch (Exception e) when (e is Win32Exception or InvalidOperationException)
+        catch (Exception e) when (e is Win32Exception or InvalidOperationException or IOException or UnauthorizedAccessException)
         {
             Log.Warn("ui", $"host setting change failed: {e.Message}");
             if (toast)
