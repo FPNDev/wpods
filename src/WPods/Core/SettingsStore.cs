@@ -78,6 +78,58 @@ public sealed record MixerConfig(IReadOnlySet<string> Sources, IReadOnlyDictiona
     public int Volume(string id) => Volumes.GetValueOrDefault(id, DefaultVolume);
 }
 
+/// <summary>
+/// The heart-rate overlay (settings.json "heartOverlay"): an always-on-top readout of the AirPods Pro 3 pulse that
+/// stays above games and other apps. Position is in physical pixels of the virtual screen (null = top right).
+/// </summary>
+public sealed record HeartOverlayConfig
+{
+    public static readonly HeartOverlayConfig Default = new();
+
+    public const int MinScale = 50;
+    public const int MaxScale = 300;
+    public const int MinOpacity = 20;
+    public const int MaxOpacity = 100;
+
+    public bool Enabled { get; init; }
+    /// <summary>Locked: clicks pass through the overlay. Unlocked: drag it, or scroll over it to resize.</summary>
+    public bool Locked { get; init; } = true;
+    public int? X { get; init; }
+    public int? Y { get; init; }
+    /// <summary>Size in percent (50..300).</summary>
+    public int Scale { get; init; } = 100;
+    /// <summary>Opacity in percent (20..100).</summary>
+    public int Opacity { get; init; } = 100;
+    /// <summary>"heartBpm" (heart and number), "bpm" (number only) or "graph" (heart, number and a live graph).</summary>
+    public string Style { get; init; } = "heartBpm";
+    /// <summary>"fixed" (<see cref="Color"/>) or "zones" (the colour follows the pulse).</summary>
+    public string ColorMode { get; init; } = "fixed";
+    /// <summary>"#RRGGBB".</summary>
+    public string Color { get; init; } = "#FF3B5C";
+    public bool ShowUnit { get; init; } = true;
+    /// <summary>The heart beats at the measured pulse.</summary>
+    public bool Pulse { get; init; } = true;
+    /// <summary>A dark rounded backdrop behind the readout.</summary>
+    public bool Background { get; init; } = true;
+    /// <summary>Hide the overlay while there is no reading (otherwise it shows dashes).</summary>
+    public bool HideWhenNoReading { get; init; }
+    /// <summary>Start heart-rate streaming by itself when the AirPods connect while the overlay is on.</summary>
+    public bool AutoStart { get; init; } = true;
+
+    /// <summary>Clamps every field to its valid range; unknown names and colours fall back to the defaults.</summary>
+    public HeartOverlayConfig Normalize() => this with
+    {
+        Scale = Math.Clamp(Scale, MinScale, MaxScale),
+        Opacity = Math.Clamp(Opacity, MinOpacity, MaxOpacity),
+        Style = Style is "heartBpm" or "bpm" or "graph" ? Style : Default.Style,
+        ColorMode = ColorMode is "fixed" or "zones" ? ColorMode : Default.ColorMode,
+        Color = IsHexColor(Color) ? Color : Default.Color,
+    };
+
+    private static bool IsHexColor(string? value) =>
+        value is { Length: 7 } && value[0] == '#' && value.Skip(1).All(Uri.IsHexDigit);
+}
+
 /// <summary>A global shortcut: Win32 virtual-key code and MOD_* flags (Alt 1, Ctrl 2, Shift 4, Win 8).</summary>
 public readonly record struct Shortcut(int Vk, int Mods);
 
@@ -181,6 +233,7 @@ public sealed class SettingsStore
     private MicConfig _mic = MicConfig.Default;
     private MixerConfig _mixer = MixerConfig.Default;
     private HotkeyConfig _hotkeys = HotkeyConfig.Default;
+    private HeartOverlayConfig _heartOverlay = HeartOverlayConfig.Default;
 
     public SettingsStore()
         : this(
@@ -313,6 +366,27 @@ public sealed class SettingsStore
         lock (_lock)
         {
             _mixer = config;
+            SaveSettings();
+        }
+    }
+
+    public HeartOverlayConfig HeartOverlay
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _heartOverlay;
+            }
+        }
+    }
+
+    /// <summary>Stores a normalized config; it is kept in memory even when saving throws.</summary>
+    public void SetHeartOverlay(HeartOverlayConfig config)
+    {
+        lock (_lock)
+        {
+            _heartOverlay = config.Normalize();
             SaveSettings();
         }
     }
@@ -551,6 +625,7 @@ public sealed class SettingsStore
             _mic = file.Mic is { } mic ? LoadMic(mic) : MicConfig.Default;
             _mixer = file.Mixer is { } mixer ? LoadMixer(mixer) : MixerConfig.Default;
             _hotkeys = file.Hotkeys is { } hotkeys ? LoadHotkeys(hotkeys) : HotkeyConfig.Default;
+            _heartOverlay = (file.HeartOverlay ?? HeartOverlayConfig.Default).Normalize();
             if (file.LastUsed is { } last && Mac.TryParse(last, out ulong lastUsed))
             {
                 _lastUsed = lastUsed;
@@ -621,6 +696,7 @@ public sealed class SettingsStore
             _mic = MicConfig.Default;
             _mixer = MixerConfig.Default;
             _hotkeys = HotkeyConfig.Default;
+            _heartOverlay = HeartOverlayConfig.Default;
             _devices.Clear();
             _models.Clear();
             _capabilities.Clear();
@@ -787,7 +863,7 @@ public sealed class SettingsStore
 
     private void SaveSettings()
     {
-        var file = new SettingsFile { LastUsed = _lastUsed == 0 ? null : Mac.Format(_lastUsed), Ui = _ui, Mic = SaveMic(_mic), Mixer = SaveMixer(_mixer), Hotkeys = SaveHotkeys(_hotkeys) };
+        var file = new SettingsFile { LastUsed = _lastUsed == 0 ? null : Mac.Format(_lastUsed), Ui = _ui, Mic = SaveMic(_mic), Mixer = SaveMixer(_mixer), Hotkeys = SaveHotkeys(_hotkeys), HeartOverlay = _heartOverlay == HeartOverlayConfig.Default ? null : _heartOverlay };
         SaveMap(_devices, file.Devices);
         SaveMap(_models, file.Models);
         SaveMap(_capabilities, file.Capabilities);
@@ -888,6 +964,8 @@ internal sealed class SettingsFile
     public MixerFile? Mixer { get; set; }
     /// <summary>Missing means <see cref="HotkeyConfig.Default"/>.</summary>
     public HotkeyFile? Hotkeys { get; set; }
+    /// <summary>Missing means <see cref="HeartOverlayConfig.Default"/>.</summary>
+    public HeartOverlayConfig? HeartOverlay { get; set; }
     public Dictionary<string, HostSettings> Devices { get; set; } = [];
     public Dictionary<string, DeviceModel> Models { get; set; } = [];
     public Dictionary<string, DeviceCapabilities> Capabilities { get; set; } = [];
