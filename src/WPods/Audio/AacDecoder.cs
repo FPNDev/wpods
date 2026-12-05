@@ -40,7 +40,7 @@ internal sealed unsafe partial class FfmpegDecoder : IDisposable
     // ER AAC-ELD (AOT 39), 48 kHz index, mono, 480-sample frames.
     private static ReadOnlySpan<byte> StereoMicConfig => [0xF8, 0xE6, 0x30, 0x00];
 
-    private readonly byte* _unit;
+    private byte* _unit;
     // Rate the decoded frames are resampled from.
     private readonly int _streamRate;
     private byte* _context;
@@ -191,6 +191,7 @@ internal sealed unsafe partial class FfmpegDecoder : IDisposable
             avcodec_free_context(context);
         }
         NativeMemory.Free(_unit);
+        _unit = null;
     }
 
     // Configured once, from the first decoded frame's layout and format (or the raw PCM input).
