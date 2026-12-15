@@ -48,6 +48,8 @@ public sealed class AapSession : IAsyncDisposable
     private static readonly TimeSpan InitialReportWindow = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan InitialReportTimeout = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan HeartRateFirstReadingTimeout = TimeSpan.FromSeconds(12);
+    // A streaming sensor reports every second.
+    private static readonly TimeSpan HeartRateStallTimeout = TimeSpan.FromSeconds(15);
     private const int HeartRateAttempts = 3;
     private const uint HeartRatePeriodUs = 1_000_000;
 
@@ -58,7 +60,7 @@ public sealed class AapSession : IAsyncDisposable
     private readonly SemaphoreSlim _writeGate = new(1, 1);
     // Serializes stem-cycle (0x1A) writes from attach, SetStemModesAsync and Allow Off.
     private readonly SemaphoreSlim _stemGate = new(1, 1);
-    // Serializes SetHeartRateAsync (user toggles and the restart after a re-attach).
+    // Serializes SetHeartRateAsync (user toggles and the start on attach).
     private readonly SemaphoreSlim _heartRateGate = new(1, 1);
     // Serializes Hearing Aid and Media Assist changes: each computes the shared Hearing Assist (0x33) from the state.
     private readonly SemaphoreSlim _hearingGate = new(1, 1);
@@ -68,6 +70,7 @@ public sealed class AapSession : IAsyncDisposable
     private TaskCompletionSource? _firstSetting;
     private TaskCompletionSource? _keysReply;
     private TaskCompletionSource? _heartRateReading;
+    private TaskCompletionSource? _budInEar;
     private CancellationTokenSource? _heartRateCts;
     private Task _heartRateTask = Task.CompletedTask;
     private Task<SessionEnd> _readLoop = Task.FromResult(SessionEnd.Closed);
@@ -87,8 +90,6 @@ public sealed class AapSession : IAsyncDisposable
     private Task _saves = Task.CompletedTask;
     // Set before _life is cancelled so the read loop ends with NoInitialReport.
     private bool _noInitialReport;
-    // Heart rate ran in the session this one replaced (CarryOver): started again once Ready.
-    private bool _resumeHeartRate;
     // Read loop: 0x58 mic audio packets are logged as one count at the end of the session.
     private int _audioCount;
     private long _audioWindowStart;
@@ -141,13 +142,9 @@ public sealed class AapSession : IAsyncDisposable
 
     /// <summary>
     /// Automatic re-attach, before <see cref="Start"/>: shows the previous session's battery and ear state until this
-    /// one reports its own, and restarts heart rate once Ready if it was on.
+    /// one reports its own.
     /// </summary>
-    internal void CarryOver(AapSession previous)
-    {
-        State.CarryOver(previous.State);
-        _resumeHeartRate = previous.State.HeartRate != HeartRateStatus.Off;
-    }
+    internal void CarryOver(AapSession previous) => State.CarryOver(previous.State);
 
     internal void Start()
     {
@@ -461,8 +458,8 @@ public sealed class AapSession : IAsyncDisposable
     }
 
     /// <summary>
-    /// Starts (3 attempts of 12 s each for a first reading) or stops the heart-rate stream. Calls are serialized and a
-    /// stop awaits any running start, so the last call wins.
+    /// Turns the heart-rate stream on (kept running, see <see cref="RunHeartRateAsync"/>) or off, and remembers it for the
+    /// next attach. Calls are serialized and a stop awaits any running start, so the last call wins.
     /// </summary>
     public async Task<bool> SetHeartRateAsync(bool on)
     {
@@ -480,9 +477,9 @@ public sealed class AapSession : IAsyncDisposable
                 await _heartRateTask.ConfigureAwait(false);
                 previous.Dispose();
             }
+            QueueSave("heart rate", () => _settings.SetHeartRate(Address, on));
             if (on)
             {
-                SetHeartRateStatus(HeartRateStatus.Starting, clearReading: false);
                 var cts = CancellationTokenSource.CreateLinkedTokenSource(_life.Token);
                 _heartRateCts = cts;
                 _heartRateTask = RunHeartRateAsync(cts.Token);
@@ -669,6 +666,10 @@ public sealed class AapSession : IAsyncDisposable
         {
             _heartRateReading?.TrySetResult();
         }
+        if ((change & DeviceChange.Ear) != 0 && (State.PrimaryEar == EarStatus.InEar || State.SecondaryEar == EarStatus.InEar))
+        {
+            _budInEar?.TrySetResult();
+        }
         if (State.InitialReportDone && State.Reported != _savedReported)
         {
             SaveCapabilities();
@@ -764,9 +765,9 @@ public sealed class AapSession : IAsyncDisposable
             }
             SetStatus(SessionStatus.Ready);
             _ = FinishInitialReportAsync(firstSetting.Task, ct);
-            if (_resumeHeartRate)
+            if (_settings.GetHeartRate(Address))
             {
-                Log.Info("aap", "init: starting heart rate again (it ran in the session this one replaced)");
+                Log.Info("aap", "init: starting heart rate (left on by the user)");
                 try
                 {
                     await SetHeartRateAsync(true).ConfigureAwait(false);
@@ -855,31 +856,67 @@ public sealed class AapSession : IAsyncDisposable
         await _life.CancelAsync().ConfigureAwait(false);
     }
 
+    // Until stopped. The AirPods end the stream without a word when they leave the ears and only start it on request, so
+    // it is started again when a bud goes in, or at once when the readings stop with a bud still in.
     private async Task RunHeartRateAsync(CancellationToken ct)
     {
         try
         {
-            for (int attempt = 0; attempt < HeartRateAttempts; attempt++)
+            while (true)
             {
-                TaskCompletionSource reading = NewSignal();
-                _heartRateReading = reading;
-                if (!await SendHeartRateStartAsync(ct).ConfigureAwait(false))
+                // Before the start: a bud put in during a start that fails counts too.
+                TaskCompletionSource inEar = NewSignal();
+                _budInEar = inEar;
+                SetHeartRateStatus(HeartRateStatus.Starting, clearReading: true);
+                if (await StartHeartRateAsync(ct).ConfigureAwait(false))
                 {
-                    SetHeartRateStatus(HeartRateStatus.Failed, clearReading: false);
-                    return;
+                    while (await WaitAsync(NextHeartRateReading(), HeartRateStallTimeout, ct).ConfigureAwait(false))
+                    {
+                    }
+                    Log.Info("aap", $"heart rate readings stopped (ears {State.PrimaryEar}/{State.SecondaryEar})");
+                    inEar = NewSignal();
+                    _budInEar = inEar;
+                    if (State.PrimaryEar == EarStatus.InEar || State.SecondaryEar == EarStatus.InEar)
+                    {
+                        continue;
+                    }
+                    SetHeartRateStatus(HeartRateStatus.NoReading, clearReading: true);
                 }
-                if (await WaitAsync(reading.Task, HeartRateFirstReadingTimeout, ct).ConfigureAwait(false))
-                {
-                    return;
-                }
+                await inEar.Task.WaitAsync(ct).ConfigureAwait(false);
             }
-            SetHeartRateStatus(HeartRateStatus.NoReading, clearReading: false);
         }
         catch (OperationCanceledException)
         {
             // Stopped or session closed.
-            Log.Info("aap", "heart rate start sequence stopped");
+            Log.Info("aap", "heart rate stopped");
         }
+    }
+
+    // 3 attempts of 12 s each for a first reading.
+    private async Task<bool> StartHeartRateAsync(CancellationToken ct)
+    {
+        for (int attempt = 0; attempt < HeartRateAttempts; attempt++)
+        {
+            Task reading = NextHeartRateReading();
+            if (!await SendHeartRateStartAsync(ct).ConfigureAwait(false))
+            {
+                SetHeartRateStatus(HeartRateStatus.Failed, clearReading: false);
+                return false;
+            }
+            if (await WaitAsync(reading, HeartRateFirstReadingTimeout, ct).ConfigureAwait(false))
+            {
+                return true;
+            }
+        }
+        SetHeartRateStatus(HeartRateStatus.NoReading, clearReading: false);
+        return false;
+    }
+
+    private Task NextHeartRateReading()
+    {
+        TaskCompletionSource reading = NewSignal();
+        _heartRateReading = reading;
+        return reading.Task;
     }
 
     // Timing: init packets with 180/220 ms gaps, power-on, 120 ms, stream 0x54, 120 ms, stream 0x13.
