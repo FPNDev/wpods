@@ -172,6 +172,7 @@ public sealed class SettingsStore
     private readonly Dictionary<ulong, DeviceCapabilities> _capabilities = [];
     private readonly Dictionary<ulong, StemModes> _stemModes = [];
     private readonly Dictionary<ulong, bool> _earDetection = [];
+    private readonly Dictionary<ulong, bool> _heartRate = [];
     private readonly Dictionary<ulong, bool> _allowOff = [];
     private readonly Dictionary<ulong, MicSide> _micSide = [];
     private readonly Dictionary<ulong, PodSettings> _podSettings = [];
@@ -353,6 +354,9 @@ public sealed class SettingsStore
     /// <summary>As last set by the user or reported by the device; on by default, as on Apple devices.</summary>
     internal bool GetEarDetection(ulong address) => Read(_earDetection, address, true);
 
+    /// <summary>As last set by the user; started again on each attach.</summary>
+    internal bool GetHeartRate(ulong address) => Read(_heartRate, address, false);
+
     internal bool GetAllowOff(ulong address) => Read(_allowOff, address, false);
 
     /// <summary>As last set by the user or reported by the device.</summary>
@@ -476,6 +480,14 @@ public sealed class SettingsStore
         }
     }
 
+    internal void SetHeartRate(ulong address, bool on)
+    {
+        if (Store(_heartRate, address, on))
+        {
+            Log.Info("settings", $"{Mac.Format(address)}: heartRate = {on}");
+        }
+    }
+
     internal void SetAllowOff(ulong address, bool on)
     {
         if (Store(_allowOff, address, on))
@@ -586,6 +598,7 @@ public sealed class SettingsStore
                 }
             }
             LoadMap(file.EarDetection, _earDetection);
+            LoadMap(file.HeartRate, _heartRate);
             LoadMap(file.AllowOff, _allowOff);
             foreach ((string mac, MicSide side) in file.MicSide ?? [])
             {
@@ -626,6 +639,7 @@ public sealed class SettingsStore
             _capabilities.Clear();
             _stemModes.Clear();
             _earDetection.Clear();
+            _heartRate.Clear();
             _allowOff.Clear();
             _micSide.Clear();
             _podSettings.Clear();
@@ -793,6 +807,7 @@ public sealed class SettingsStore
         SaveMap(_capabilities, file.Capabilities);
         SaveMap(_stemModes, file.StemModes);
         SaveMap(_earDetection, file.EarDetection);
+        SaveMap(_heartRate, file.HeartRate);
         SaveMap(_allowOff, file.AllowOff);
         SaveMap(_micSide, file.MicSide);
         SaveMap(_podSettings, file.PodSettings);
@@ -894,6 +909,8 @@ internal sealed class SettingsFile
     public Dictionary<string, StemModes> StemModes { get; set; } = [];
     /// <summary>Ear detection (0x0A) per pair; missing means on.</summary>
     public Dictionary<string, bool> EarDetection { get; set; } = [];
+    /// <summary>Heart rate per pair; missing means off.</summary>
+    public Dictionary<string, bool> HeartRate { get; set; } = [];
     /// <summary>Allow Off (0x34) per pair; missing means off.</summary>
     public Dictionary<string, bool> AllowOff { get; set; } = [];
     /// <summary>Microphone side (0x01) per pair; missing means Automatic.</summary>
