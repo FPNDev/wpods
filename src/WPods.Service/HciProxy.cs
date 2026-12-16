@@ -1396,6 +1396,11 @@ internal sealed partial class HciProxy
                         }
                         return;
                     }
+                    if (result == 1)
+                    {
+                        Log.Info("aap", $"{link.Address:X12}: connection pending");
+                        return;
+                    }
                     if (result != 0)
                     {
                         Log.Warn("aap", $"{link.Address:X12}: connection refused, result {result}");
