@@ -682,6 +682,12 @@ public sealed class MicPipeline
                 return;
             }
             Log.Warn("mic", $"no audio from the AirPods after {StartTries} STARTs, giving up until audio comes or capture starts again");
+            if (!_micOn && _stereoMic)
+            {
+                Log.Warn("mic", "0x58 stream not supported by device (no mic-on report); disabling stereo mic for this session");
+                SetSourceLocked(false, _hdVoice, "0x58 stream unsupported");
+                return;
+            }
             _noAudio = true;
             UpdateStatusLocked("no audio from the AirPods");
         }
