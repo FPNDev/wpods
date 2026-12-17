@@ -627,6 +627,13 @@ internal sealed class RadioLink : IDisposable
             }
             return (0, 0, []);
         }
+        if (MediaTekE0CD.Product(_device.DeviceDescriptor, rt, req, value, index) is string product)
+        {
+            byte[] descriptor = UsbIp.StringDescriptor(product);
+            byte[] part = descriptor[..Math.Min(descriptor.Length, (int)u.Length)];
+            Log.Info("usb", "0489:E0CD: serving BT_FUNCTION locally");
+            return (0, (uint)part.Length, part);
+        }
         if (rt == 0x80 && req == 0x06 && ((value >> 8) == 1 || ((value >> 8) == 2 && _device.IsFunction)
             || value == (0x0300 | WinUsbDevice.SerialIndex)))
         {
