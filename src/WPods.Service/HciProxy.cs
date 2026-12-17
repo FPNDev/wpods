@@ -181,6 +181,7 @@ internal sealed partial class HciProxy
         }
         bool held = false;
         ushort opcode = BinaryPrimitives.ReadUInt16LittleEndian(command);
+        ObserveReconnectCommand(opcode, command);
         // Vendor commands (OGF 0x3F) may be answered outside the event pipe (Intel's bootloader answers on the bulk pipe,
         // MediaTek's WMT commands through a vendor request): they are not timed.
         if (opcode >> 10 != 0x3F)
@@ -894,6 +895,7 @@ internal sealed partial class HciProxy
     private byte[]? OnEventLocked(byte[] e)
     {
         LogEvent(e);
+        ObserveReconnectEventLocked(e);
         if (OnVoiceEventLocked(e) is null)
         {
             return null;
@@ -957,6 +959,7 @@ internal sealed partial class HciProxy
                     var link = new Link(handle, address, le: false);
                     _links[handle] = link;
                     Log.Info("hci", $"ACL link 0x{handle:X3} to {address:X12}");
+                    QueueAuthenticationLocked(link);
                     PrepareDeclineLocked(link);
                     AclChanged?.Invoke(address);
                     break;
@@ -1108,6 +1111,8 @@ internal sealed partial class HciProxy
     // answers on the bulk pipe).
     private void ResetLocked(string why, bool dropQueued = false)
     {
+        FinishReconnectLocked(ReconnectResult.Stopped);
+        _commandCredit = false;
         _scoLinks.Clear();
         foreach (Link link in _links.Values)
         {

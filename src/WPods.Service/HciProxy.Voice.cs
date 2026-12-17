@@ -73,7 +73,7 @@ internal sealed partial class HciProxy
     private static readonly TimeSpan FirstVoiceDataTimeout = TimeSpan.FromMilliseconds(1500);
     private static readonly TimeSpan[] GatewayRechecks = [TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(6)];
 
-    private Action<byte[]>? _sendCommand;
+    private Action<byte[], Link?>? _sendCommand;
     // Opcode of our HCI command waiting for its status (0 = none).
     private int _ownOpcode;
     // The ACL link our voice link runs on (one at a time).
@@ -89,10 +89,11 @@ internal sealed partial class HciProxy
     public bool OwnCommandPending => Volatile.Read(ref _ownOpcode) != 0;
 
     /// <summary>Sets what sends our own HCI commands (opcode + length + parameters); null when the radio is detached.</summary>
-    public void SetCommandSender(Action<byte[]>? send)
+    public void SetCommandSender(Action<byte[], Link?>? send)
     {
         lock (_gate)
         {
+            FinishReconnectLocked(ReconnectResult.Stopped);
             _sendCommand = send;
             Volatile.Write(ref _ownOpcode, 0);
         }
@@ -513,7 +514,7 @@ internal sealed partial class HciProxy
         SendOwnCommandLocked(command);
     }
 
-    private void SendOwnCommandLocked(byte[] command) => _sendCommand?.Invoke(command);
+    private void SendOwnCommandLocked(byte[] command) => _sendCommand?.Invoke(command, null);
 
     // Moves to the next attempt: the same codec's next settings, or (sameCodec false) the next codec.
     private void NextAttemptLocked(Link link, VoiceLink v, bool sameCodec)

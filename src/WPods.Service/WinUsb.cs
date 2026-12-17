@@ -29,6 +29,7 @@ internal sealed class Urb
     public bool Held;
     /// <summary>The service's own ACL OUT packets (one L2CAP PDU, already fragmented); no RET goes to Windows.</summary>
     public bool Internal;
+    public HciProxy.Link? AuthLink;
     public byte[][]? Fragments;
 }
 

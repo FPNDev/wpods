@@ -100,6 +100,42 @@ internal static class Pipes
 /// <summary>\\.\pipe\WPods.Aap: one connection = one AAP channel to one AirPods.</summary>
 internal sealed class AapPipeServer(HciProxy hci)
 {
+    private async Task ServeReconnectAsync(NamedPipeServerStream pipe, ulong address, CancellationToken stop)
+    {
+        if (address is 0 or > 0xFFFFFFFFFFFF || !BluetoothRegistry.ReadServices(address).Aap ||
+            hci.ArmReconnect(address) is not { } attempt)
+        {
+            await pipe.WriteAsync(new byte[] { 0 }, stop).ConfigureAwait(false);
+            return;
+        }
+        using var timer = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        timer.CancelAfter(TimeSpan.FromSeconds(30));
+        using var timeout = timer.Token.Register(() => hci.EndReconnect(attempt));
+        try
+        {
+            await pipe.WriteAsync(new byte[] { (byte)ReconnectResult.Armed }, stop).ConfigureAwait(false);
+            // A disconnect or any further input disarms the request.
+            Task<int> gone = pipe.ReadAsync(new byte[1], timer.Token).AsTask();
+            if (await Task.WhenAny(attempt.Done.Task, gone).ConfigureAwait(false) == gone && !timer.IsCancellationRequested)
+            {
+                await gone.ConfigureAwait(false);
+                return;
+            }
+            var result = await attempt.Done.Task.ConfigureAwait(false);
+            timer.Cancel();
+            try
+            {
+                await gone.ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (timer.IsCancellationRequested) { }
+            await pipe.WriteAsync(new byte[] { (byte)result }, stop).ConfigureAwait(false);
+        }
+        finally
+        {
+            hci.EndReconnect(attempt);
+        }
+    }
+
     // A small outgoing buffer (~12 mic packets): an app reading slower than real time makes the writes wait, so the
     // channel's bounded mic queue drops instead of the pipe holding seconds of audio (see AapChannel.Deliver).
     public Task RunAsync(CancellationToken stop) => Pipes.AcceptAsync(Protocol.AapPipe, NamedPipeServerStream.MaxAllowedServerInstances, p => ServeAsync(p, stop), stop, outBuffer: 4096);
@@ -112,6 +148,11 @@ internal sealed class AapPipeServer(HciProxy hci)
         {
             hello.CancelAfter(TimeSpan.FromSeconds(5));
             n = await Pipes.ReadMessageAsync(pipe, buffer, hello.Token).ConfigureAwait(false);
+        }
+        if (n == 10 && buffer[0] == (byte)'A' && buffer[1] == (byte)'R')
+        {
+            await ServeReconnectAsync(pipe, BinaryPrimitives.ReadUInt64LittleEndian(buffer.AsSpan(2)), stop).ConfigureAwait(false);
+            return;
         }
         if (n != 10 || buffer[0] != (byte)'A' || buffer[1] != (byte)'P')
         {
