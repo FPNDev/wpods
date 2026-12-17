@@ -13,6 +13,9 @@ namespace WPods.Service;
 ///         0 closed by the AirPods), then the pipe closes; 0x03 + u8 call audio (Hands-Free) starting or up (1) or
 ///         ended (0), sent before the call audio link is up, on change and on open.
 ///   Closing the pipe closes the channel.
+///   Experimental alternative hello: "AR" + u64 address arms one outgoing Classic reconnect.
+///   Service replies with one byte (1 ready, 0 declined), then one ReconnectResult byte.
+///   Closing the client cancels any unsent request. No AAP data is exchanged on this connection.
 ///   HD voice (experimental; the service runs Hands-Free with the AirPods itself, see 0x27):
 ///     app -> service: 0xF1 + u8 (1 start, 0 stop) the voice link; 0xF2 + bytes = downlink voice data in the link's
 ///       framing, queued and sent at the link's pace; 0xF3 + bytes = one framed silent unit, sent whenever the queue

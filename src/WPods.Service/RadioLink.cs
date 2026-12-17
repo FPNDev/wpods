@@ -259,13 +259,13 @@ internal sealed class RadioLink : IDisposable
     private void SendInternal(Urb urb) => Queue(_aclOut).Add(urb);
 
     // The service's own HCI command (opcode, length, parameters) goes through the control pipe worker, between Windows'.
-    private void SendOwnCommand(byte[] command)
+    private void SendOwnCommand(byte[] command, HciProxy.Link? authLink)
     {
         var data = new byte[8 + command.Length];
         data[0] = 0x20;
         BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(6), (ushort)command.Length);
         command.CopyTo(data, 8);
-        Queue(0).Add(new Urb { Pipe = 0, Internal = true, Data = data, Length = (uint)command.Length });
+        Queue(0).Add(new Urb { Pipe = 0, Internal = true, Data = data, Length = (uint)command.Length, AuthLink = authLink });
     }
 
     // Windows' HCI commands that arrived, and those the control worker got to (sent or cancelled).
@@ -276,13 +276,31 @@ internal sealed class RadioLink : IDisposable
     // Windows. One still queued behind ours is not waited for: Windows only sends it once its previous one was answered.
     private void ExecuteOwnCommand(Urb u)
     {
-        for (int i = 0; ((_hci.UnansweredMs > 0 && Interlocked.Read(ref _commandsArrived) == Interlocked.Read(ref _commandsRun)) || _hci.OwnCommandPending) && i < 50; i++)
+        for (int i = 0; u.AuthLink is null && ((_hci.UnansweredMs > 0 && Interlocked.Read(ref _commandsArrived) == Interlocked.Read(ref _commandsRun)) || _hci.OwnCommandPending) && i < 50; i++)
         {
             Thread.Sleep(20);
         }
         ushort opcode = BinaryPrimitives.ReadUInt16LittleEndian(u.Data.AsSpan(8));
-        _hci.OwnCommandSent(opcode);
-        int error = _device.Control(BinaryPrimitives.ReadUInt64LittleEndian(u.Data), u.Data[8..], out _);
+        if (u.AuthLink is { } trial)
+        {
+            // Windows marks commands on arrival, including the next one waiting behind this URB.
+            bool behind = Interlocked.Read(ref _commandsArrived) != Interlocked.Read(ref _commandsRun);
+            if (opcode != 0x0411 || !_hci.TryReserveAuthentication(trial, behind))
+            {
+                return;
+            }
+        }
+        else
+        {
+            _hci.OwnCommandSent(opcode);
+        }
+        int error = _device.Control(BinaryPrimitives.ReadUInt64LittleEndian(u.Data), u.Data[8..], out uint written);
+        if (u.AuthLink is not null && error == 0 && written != u.Length)
+        {
+            _hci.OwnCommandFailed(opcode);
+            Log.Warn("auth", "short control write");
+            return;
+        }
         if (error != 0)
         {
             _hci.OwnCommandFailed(opcode);
@@ -360,6 +378,7 @@ internal sealed class RadioLink : IDisposable
                 }
                 if (command)
                 {
+                    _hci.ExpireUnansweredAuthentication();
                     Interlocked.Increment(ref _commandsRun);
                 }
                 if (u.Cancelled)

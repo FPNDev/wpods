@@ -55,7 +55,7 @@ internal sealed partial class TrayApp
                 }
                 break;
             case "connect" when id != 0:
-                Connect(id);
+                Connect(id, (Control.ModifierKeys & Keys.Shift) != 0);
                 break;
             case "cancel" when id != 0:
                 Cancel(id);
@@ -312,16 +312,16 @@ internal sealed partial class TrayApp
 
     // ---- Connect / disconnect (only user clicks may page the AirPods) ----
 
-    private async void Connect(ulong address)
+    private async void Connect(ulong address, bool assisted = false)
     {
-        if (await ConnectCoreAsync(address) is { } failure)
+        if (await ConnectCoreAsync(address, assisted) is { } failure)
         {
             SendToast(failure, address);
         }
     }
 
     // The toast id of the failure, or null (connected, cancelled or already connecting).
-    private async Task<string?> ConnectCoreAsync(ulong address)
+    private async Task<string?> ConnectCoreAsync(ulong address, bool assisted = false)
     {
         if (!_connecting.Add(address))
         {
@@ -349,7 +349,14 @@ internal sealed partial class TrayApp
                     Log.Info("ui", $"connect {Mac.Format(address)}: the disconnect did not end within 8 s; connecting anyway");
                 }
             }
-            if (_offerByAddress.TryGetValue(address, out NearbyOffer? offer) && offer.State is OfferState.Offer or OfferState.Failed)
+            if (assisted && Find(address) is { LinkUp: false, HasKeys: true })
+            {
+                if (!_cancelled.Contains(address) && !_exiting && !await AssistedConnectAsync(address))
+                {
+                    failure = "connectFailed";
+                }
+            }
+            else if (_offerByAddress.TryGetValue(address, out NearbyOffer? offer) && offer.State is OfferState.Offer or OfferState.Failed)
             {
                 Log.Info("ui", $"connect {Mac.Format(address)}: through the nearby offer ({offer.State})");
                 await _nearby.ConnectAsync(address);
