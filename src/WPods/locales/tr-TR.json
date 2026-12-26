@@ -348,6 +348,8 @@
     "popup.connectedA11y": "{name} bağlı. Pil bilgileri.",
     "popup.openMain": "WPods'u aç",
     "popup.openMainHint": "WPods'u aç (Ctrl+O)",
+    "windows.autoHandoff": "Otomatik geçiş",
+    "windows.autoHandoffDesc": "Bu bilgisayarda bir şey çaldığınızda AirPods diğer cihazdan buraya bağlanır. Ses durduktan bir dakika sonra WPods bağlantıyı bırakır. Arama sırasında asla geçiş yapmaz.",
     "windows.casePopup": "AirPods kutusu açılır penceresi",
     "windows.casePopupDesc": "Bu bilgisayara zaten bağlı AirPods’un kutusunu açtığınızda pil bilgilerini gösterir."
   }

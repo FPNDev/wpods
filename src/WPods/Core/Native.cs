@@ -12,6 +12,7 @@ internal static unsafe partial class Native
     public const int ErrorServiceDoesNotExist = 1060;
     public const int ErrorDeviceNotConnected = 1167;
     public const int ErrorNotFound = 1168;
+    private const uint IoctlBthDisconnectDevice = 0x41000C; // IOCTL_BTH_DISCONNECT_DEVICE
     public const uint EInvalidArg = 0x80070057;
 
     private const uint FileReadAttributes = 0x80;
@@ -29,6 +30,10 @@ internal static unsafe partial class Native
 
     [LibraryImport("kernel32.dll", EntryPoint = "CreateFileW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
     private static partial SafeFileHandle CreateFile(string path, uint access, uint share, nint security, uint disposition, uint flags, nint template);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool DeviceIoControl(SafeFileHandle device, uint code, void* input, int inputSize, void* output, int outputSize, out int returned, nint overlapped);
 
     [LibraryImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
@@ -435,6 +440,26 @@ internal static unsafe partial class Native
             }
         }
         return null;
+    }
+
+    /// <summary>
+    /// Asks Windows to drop the whole Bluetooth link of the device, on the radio it is connected through. Returns 0 or a
+    /// Win32 error; confirm via the ACL link event.
+    /// </summary>
+    public static int DisconnectLink(ulong address)
+    {
+        foreach (string path in GetInterfaces(RadioInterface))
+        {
+            if (!IsConnectedThrough(path, address))
+            {
+                continue;
+            }
+            using SafeFileHandle radio = CreateFile(path, FileReadAttributes, FileShareReadWrite, 0, OpenExisting, 0, 0);
+            return !radio.IsInvalid && DeviceIoControl(radio, IoctlBthDisconnectDevice, &address, sizeof(ulong), null, 0, out _, 0)
+                ? 0
+                : Marshal.GetLastPInvokeError();
+        }
+        return ErrorNotFound;
     }
 
     private static bool IsConnectedThrough(string radioPath, ulong address)

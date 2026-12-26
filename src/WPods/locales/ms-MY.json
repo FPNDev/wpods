@@ -348,6 +348,8 @@
     "popup.connectedA11y": "{name} disambungkan. Maklumat bateri.",
     "popup.openMain": "Buka WPods",
     "popup.openMainHint": "Buka WPods (Ctrl+O)",
+    "windows.autoHandoff": "Pertukaran automatik",
+    "windows.autoHandoffDesc": "Apabila anda memainkan sesuatu pada PC ini, AirPods anda beralih ke sini daripada peranti lain. Seminit selepas bunyi berhenti, WPods melepaskannya. Tidak sekali-kali semasa panggilan.",
     "windows.casePopup": "Tetingkap timbul bekas AirPods",
     "windows.casePopupDesc": "Tunjukkan maklumat bateri apabila anda membuka bekas AirPods yang sudah disambungkan ke PC ini."
   }

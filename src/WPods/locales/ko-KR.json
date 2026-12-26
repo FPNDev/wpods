@@ -348,6 +348,8 @@
     "popup.connectedA11y": "{name} 연결됨. 배터리 정보.",
     "popup.openMain": "WPods 열기",
     "popup.openMainHint": "WPods 열기 (Ctrl+O)",
+    "windows.autoHandoff": "자동 전환",
+    "windows.autoHandoffDesc": "이 PC에서 무언가를 재생하면 AirPods가 다른 기기에서 이 PC로 연결됩니다. 소리가 멈추고 1분이 지나면 WPods가 연결을 해제합니다. 통화 중에는 전환하지 않습니다.",
     "windows.casePopup": "AirPods 케이스 팝업",
     "windows.casePopupDesc": "이 PC에 이미 연결된 AirPods의 케이스를 열면 배터리 정보를 표시합니다."
   }

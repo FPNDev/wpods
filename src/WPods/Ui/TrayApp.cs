@@ -61,6 +61,7 @@ internal sealed partial class TrayApp : ApplicationContext
     private readonly SettingsStore _settings;
     private readonly ConnectionManager _connections;
     private readonly NearbyService _nearby;
+    private readonly AutoHandoff _handoff;
     private readonly MicPipeline _mic;
     private readonly ConversationDucker _ducker;
     private readonly Mixer _mixer;
@@ -111,12 +112,13 @@ internal sealed partial class TrayApp : ApplicationContext
     // Last device/conn summary written to the log (UI thread).
     private string _connLogged = "";
 
-    public TrayApp(SettingsStore settings, ConnectionManager connections, NearbyService nearby, MicPipeline mic,
+    public TrayApp(SettingsStore settings, ConnectionManager connections, NearbyService nearby, AutoHandoff handoff, MicPipeline mic,
         LowLatencyKeepAlive keepAlive, ConversationDucker ducker, Mixer mixer, Localization locales, bool startHidden)
     {
         _settings = settings;
         _connections = connections;
         _nearby = nearby;
+        _handoff = handoff;
         _mic = mic;
         _ducker = ducker;
         _mixer = mixer;
@@ -155,6 +157,8 @@ internal sealed partial class TrayApp : ApplicationContext
         mixer.Changed += () => MarkDirty(Dirty.Mixer);
         nearby.OffersChanged += () => MarkDirty(Dirty.Offers);
         nearby.NearbyChanged += () => MarkDirty(Dirty.Devices);
+        handoff.ConnectRequested += address => _ui.Post(_ => AutoConnect(address), null);
+        handoff.DisconnectRequested += address => _ui.Post(_ => Disconnect(address, reconnect: false), null);
         Program.ActivationRequested += () => _ui.Post(static s => ((TrayApp)s!).ShowMain(), this);
         _service.Changed += state => _ui.Post(_ => OnServiceState(state), null);
         _serviceDownTimer.Tick += OnServiceDownTimer;
@@ -823,12 +827,15 @@ internal sealed partial class TrayApp : ApplicationContext
     // Native menu, rebuilt on each open so labels and the startup check are current.
     private void ShowTrayMenu()
     {
-        int choice = TrayMenu.Show(_host.Handle, Text("tray.open"), Text("tray.startup"), StartupRegistration.IsEnabled(), Text("tray.quit"));
+        int choice = TrayMenu.Show(_host.Handle, Text("tray.open"), Text("windows.autoHandoff"), _prefs.AutoHandoff, Text("tray.startup"), StartupRegistration.IsEnabled(), Text("tray.quit"));
         Log.Info("ui", $"tray menu choice {choice}");
         switch (choice)
         {
             case TrayMenu.Open:
                 ShowMain();
+                break;
+            case TrayMenu.AutoHandoff:
+                SetAutoHandoff(!_prefs.AutoHandoff);
                 break;
             case TrayMenu.Startup:
                 ToggleStartupFromTray();
@@ -908,6 +915,7 @@ internal sealed partial class TrayApp : ApplicationContext
         DestroyPopup();
         DestroyOsd();
         DestroyMain();
+        _handoff.Dispose();
         await _mic.StopStreamAsync();
         // After the detach: the Mixer letting go of the mic earlier would START it again with low mic latency.
         await _connections.DisposeAsync();

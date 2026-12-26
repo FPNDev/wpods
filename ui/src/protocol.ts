@@ -247,7 +247,7 @@ export type OsdItem = {
 
 type CommonMessage =
   | ({ type: 'labels' } & Labels)
-  | { type: 'prefs'; startup?: boolean; theme?: Theme; useAccent?: boolean }
+  | { type: 'prefs'; startup?: boolean; autoHandoff?: boolean; theme?: Theme; useAccent?: boolean }
   | { type: 'accent'; accent: AccentRamp | null }
   | { type: 'visibility'; visible: boolean };
 
@@ -258,6 +258,7 @@ type MainInit = { type: 'init' } & Labels &
     windowsLanguageName: string;
     startup: boolean;
     showCasePopup: boolean;
+    autoHandoff: boolean;
     firstRun: boolean;
     adapterUnsupported: boolean;
     restartPending: boolean;
@@ -319,6 +320,7 @@ export type MainToHost =
         | 'setAccent'
         | 'setStartup'
         | 'setCasePopup'
+        | 'setAutoHandoff'
         | 'setAutoUpdate'
         | 'setMixerEnabled'
         | 'setHotkeySounds'

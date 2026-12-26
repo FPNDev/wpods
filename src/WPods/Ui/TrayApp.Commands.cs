@@ -176,6 +176,9 @@ internal sealed partial class TrayApp
             case "setCasePopup" when m.Value.ValueKind is JsonValueKind.True or JsonValueKind.False:
                 SavePrefs(_prefs with { ShowCasePopup = m.Value.GetBoolean() });
                 break;
+            case "setAutoHandoff" when m.Value.ValueKind is JsonValueKind.True or JsonValueKind.False:
+                SetAutoHandoff(m.Value.GetBoolean());
+                break;
             case "setStartup" when m.Value.ValueKind is JsonValueKind.True or JsonValueKind.False:
                 if (!SetStartup(m.Value.GetBoolean()))
                 {
@@ -310,13 +313,22 @@ internal sealed partial class TrayApp
         }
     }
 
-    // ---- Connect / disconnect (only user clicks may page the AirPods) ----
+    // ---- Connect / disconnect (only user clicks and automatic handoff may page the AirPods) ----
 
     private async void Connect(ulong address)
     {
         if (await ConnectCoreAsync(address) is { } failure)
         {
             SendToast(failure, address);
+        }
+    }
+
+    // No toast: the user asked for nothing, and AutoHandoff holds back after a failure.
+    private async void AutoConnect(ulong address)
+    {
+        if (!_exiting)
+        {
+            await ConnectCoreAsync(address);
         }
     }
 
@@ -816,6 +828,16 @@ internal sealed partial class TrayApp
     {
         Utf8JsonWriter w = _writer.Begin("prefs");
         w.WriteBoolean("startup", StartupRegistration.IsEnabled());
+        PostMain(_writer.End());
+    }
+
+    // From the window or the tray; the window's switch gets the new value.
+    private void SetAutoHandoff(bool on)
+    {
+        SavePrefs(_prefs with { AutoHandoff = on });
+        _handoff.SetEnabled(on);
+        Utf8JsonWriter w = _writer.Begin("prefs");
+        w.WriteBoolean("autoHandoff", on);
         PostMain(_writer.End());
     }
 

@@ -34,6 +34,12 @@ internal static class Proximity
     /// <summary>Status bit 2: both buds in the case.</summary>
     public static bool AreBothInCase(ReadOnlySpan<byte> data) => (data[5] & 0x04) != 0;
 
+    /// <summary>Status bit 1 or 3: at least one bud in an ear (which bit is which bud depends on the sender).</summary>
+    public static bool IsAnyInEar(ReadOnlySpan<byte> data) => (data[5] & 0x0A) != 0 && !AreBothInCase(data);
+
+    /// <summary>What the pair does on the device it is connected to: 4 idle, 5 media, 6 call, 7 ringing.</summary>
+    public static byte Activity(ReadOnlySpan<byte> data) => data[10];
+
     /// <summary>Cipher for <see cref="Resolves"/>. AAP delivers the IRK least-significant byte first; AES takes it reversed.</summary>
     public static Aes CreateIrkCipher(ReadOnlySpan<byte> irk)
     {

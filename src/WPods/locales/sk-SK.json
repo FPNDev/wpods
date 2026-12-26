@@ -348,6 +348,8 @@
     "popup.connectedA11y": "{name} pripojené. Informácie o batérii.",
     "popup.openMain": "Otvoriť WPods",
     "popup.openMainHint": "Otvoriť WPods (Ctrl+O)",
+    "windows.autoHandoff": "Automatické prepnutie",
+    "windows.autoHandoffDesc": "Keď na tomto počítači niečo prehráte, slúchadlá AirPods sa k nemu pripoja z druhého zariadenia. Minútu po stíchnutí zvuku ich WPods uvoľní. Nikdy počas hovoru.",
     "windows.casePopup": "Vyskakovacie okno puzdra AirPods",
     "windows.casePopupDesc": "Zobrazí informácie o batérii pri otvorení puzdra slúchadiel AirPods, ktoré sú už pripojené k tomuto počítaču."
   }

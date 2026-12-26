@@ -348,6 +348,8 @@
     "popup.connectedA11y": "{name} қосылды. Батарея туралы ақпарат.",
     "popup.openMain": "WPods қолданбасын ашу",
     "popup.openMainHint": "WPods қолданбасын ашу (Ctrl+O)",
+    "windows.autoHandoff": "Автоматты ауысу",
+    "windows.autoHandoffDesc": "Осы компьютерде бірдеңе ойнатсаңыз, AirPods басқа құрылғыдан осында қосылады. Дыбыс тоқтағаннан кейін бір минуттан соң WPods оларды босатады. Қоңырау кезінде ешқашан ауыспайды.",
     "windows.casePopup": "AirPods қорабының қалқымалы терезесі",
     "windows.casePopupDesc": "Осы компьютерге қосылған AirPods қорабын ашқанда батарея туралы ақпаратты көрсету."
   }

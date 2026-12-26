@@ -348,6 +348,8 @@
     "popup.connectedA11y": "{name} під’єднано. Інформація про акумулятор.",
     "popup.openMain": "Відкрити WPods",
     "popup.openMainHint": "Відкрити WPods (Ctrl+O)",
+    "windows.autoHandoff": "Автоматичне перемикання",
+    "windows.autoHandoffDesc": "Коли ви щось відтворюєте на цьому ПК, AirPods під’єднуються до нього з іншого пристрою. Через хвилину після зупинки звуку WPods їх відпускає. Ніколи під час дзвінка.",
     "windows.casePopup": "Спливне вікно футляра AirPods",
     "windows.casePopupDesc": "Показувати інформацію про акумулятор, коли ви відкриваєте футляр AirPods, уже під’єднаних до цього ПК."
   }

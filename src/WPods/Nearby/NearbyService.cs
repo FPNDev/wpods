@@ -33,6 +33,8 @@ public sealed record NearbyOffer(ulong Address, string Name, AirPodsModel Model,
 public sealed class NearbyService : IDisposable
 {
     private const long GoneMs = 45_000;
+    // Older adverts say nothing about whether the pair is worn or on a call now.
+    private const long WearMs = 10_000;
     private const short LostRssi = -127;
     private const long MissLogIntervalMs = 10_000;
     private const int MaxResolvedAddresses = 256;
@@ -95,6 +97,21 @@ public sealed class NearbyService : IDisposable
         }
     }
 
+    /// <summary>
+    /// What a nearby pair's last advert says: a bud is in an ear, and the device it is connected to is on a call or
+    /// ringing. False when the pair is not nearby (<see cref="IsNearby"/>) or was not heard in the last 10 s.
+    /// </summary>
+    public bool TryGetWear(ulong address, out bool inEar, out bool onCall)
+    {
+        lock (_lock)
+        {
+            bool known = _pairs.TryGetValue(address, out Pair? pair) && pair.Nearby && Environment.TickCount64 - pair.LastSeen <= WearMs;
+            inEar = known && pair!.InEar;
+            onCall = known && pair!.Activity is 0x06 or 0x07;
+            return known;
+        }
+    }
+
     public unsafe void Start()
     {
         Log.Info("nearby", "start");
@@ -108,8 +125,8 @@ public sealed class NearbyService : IDisposable
     }
 
     /// <summary>
-    /// User clicked Connect (or Retry): asks Windows to connect audio, waits up to 10 s for the link, then switches the
-    /// session to this pair. The only place that pages the AirPods.
+    /// User clicked Connect (or Retry), or an automatic handoff: asks Windows to connect audio, waits up to 10 s for the
+    /// link, then switches the session to this pair. The only place that pages the AirPods.
     /// </summary>
     public async Task ConnectAsync(ulong address)
     {
@@ -446,6 +463,14 @@ public sealed class NearbyService : IDisposable
         {
             Log.Info("nearby", $"{Mac.Format(pair.Address)} lid {(pair.LidOpen ? "open" : "closed")}, bud in case={budInCase}, linkUp={pair.LinkUp}");
         }
+        bool inEar = Proximity.IsAnyInEar(data);
+        byte activity = Proximity.Activity(data);
+        if (arrived || inEar != pair.InEar || activity != pair.Activity)
+        {
+            Log.Info("nearby", $"{Mac.Format(pair.Address)} in ear={inEar}, activity=0x{activity:X2}, linkUp={pair.LinkUp}");
+        }
+        pair.InEar = inEar;
+        pair.Activity = activity;
         pair.BudInCase = budInCase;
         pair.InClosedCase = !pair.LidOpen && Proximity.AreBothInCase(data);
         // For connected pairs: with both buds out, the lid flag may change with the lid still open.
@@ -713,6 +738,10 @@ public sealed class NearbyService : IDisposable
         public bool BudInCase { get; set; }
         /// <summary>Last advert: lid closed with both buds in the case (the case sends a short burst, then goes silent).</summary>
         public bool InClosedCase { get; set; }
+        /// <summary>Last advert: at least one bud in an ear.</summary>
+        public bool InEar { get; set; }
+        /// <summary>Last advert: <see cref="Proximity.Activity"/>.</summary>
+        public byte Activity { get; set; }
         public long LastSeen { get; set; }
         public int Generation { get; set; }
         public NearbyOffer? Offer { get; set; }

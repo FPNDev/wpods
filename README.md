@@ -51,6 +51,7 @@
 - **Voice enhancement.** Make your voice clearer and more even for calls.
 - **Full AirPods controls.** Noise control with Adaptive, conversation awareness with an adjustable "Lower media to" level, Personalized Volume, Hearing Aid and Media Assist, heart rate on AirPods Pro 3, press speed, press-and-hold settings, tone volume and more.
 - **Nearby popup, like on iPhone.** When your AirPods are near and connected to another device, WPods shows them with their battery. One click to connect. Works with several pairs.
+- **Automatic handoff, like on a Mac.** Play something on your PC and your AirPods move over from your phone. A minute after the sound stops, WPods lets them go. Calls are never interrupted. Off by default.
 - **Hotkeys that work anywhere.** Switch noise control and mic modes, connect or disconnect, or turn the mixer, low latency, Hearing Aid and more on and off, without leaving your game or call.
 - **Mixer.** Hear your own mic or any other audio device in your AirPods, each at its own volume, on top of everything else.
 - **Low latency for sound and mic** for games and calls. Each keeps its side awake: game sounds don't arrive late, and your voice comes through the moment you start talking.
@@ -131,6 +132,7 @@ For the app:
 
 - Mic modes: turn modes on or off and pick a model for each.
 - Mixer and Hotkeys (see below).
+- **Automatic handoff:** connects your last used AirPods when this PC plays sound for more than a moment, while you wear them on another device. Notification sounds don't count, and nothing moves during a call on either device. A minute after the sound stops, WPods disconnects AirPods it connected this way; whether your phone then picks them up by itself is up to the phone. If you disconnect them or another device takes them, the same playback won't pull them back. Off by default.
 - Start with Windows (opens in the tray when you sign in).
 - Theme: Light, Dark or Auto (Auto follows Windows).
 - Language.
@@ -165,7 +167,7 @@ For the app:
 
 ### Tray and nearby popup
 
-- Closing the window keeps WPods in the tray. Tray menu: Open WPods, Start with Windows, Quit WPods.
+- Closing the window keeps WPods in the tray. Tray menu: Open WPods, Automatic handoff, Start with Windows, Quit WPods.
 - When your AirPods are near and connected to another device, a popup shows their picture, name and battery with Connect and Not now.
 - Already connected to this PC? Opening the case with an AirPod inside shows the battery for up to 12 seconds. You can turn this off with **AirPods case popup** in Windows settings.
 - If Windows connects your AirPods while the popup is open, it shows their battery for up to 12 seconds. **Open WPods** (or **Ctrl+O** while the popup has focus) opens the app.

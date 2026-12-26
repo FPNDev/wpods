@@ -348,6 +348,8 @@
     "popup.connectedA11y": "{name} đã kết nối. Thông tin pin.",
     "popup.openMain": "Mở WPods",
     "popup.openMainHint": "Mở WPods (Ctrl+O)",
+    "windows.autoHandoff": "Tự động chuyển",
+    "windows.autoHandoffDesc": "Khi bạn phát nội dung trên PC này, AirPods sẽ chuyển từ thiết bị kia sang đây. Một phút sau khi âm thanh dừng, WPods sẽ ngắt kết nối. Không bao giờ chuyển trong cuộc gọi.",
     "windows.casePopup": "Cửa sổ bật lên của hộp sạc AirPods",
     "windows.casePopupDesc": "Hiển thị thông tin pin khi bạn mở hộp sạc của AirPods đã kết nối với PC này."
   }

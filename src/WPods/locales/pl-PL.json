@@ -348,6 +348,8 @@
     "popup.connectedA11y": "{name} połączone. Informacje o baterii.",
     "popup.openMain": "Otwórz WPods",
     "popup.openMainHint": "Otwórz WPods (Ctrl+O)",
+    "windows.autoHandoff": "Automatyczne przełączanie",
+    "windows.autoHandoffDesc": "Gdy odtwarzasz coś na tym komputerze, słuchawki AirPods łączą się z nim z drugiego urządzenia. Minutę po ustaniu dźwięku WPods je zwalnia. Nigdy podczas rozmowy.",
     "windows.casePopup": "Okno podręczne etui AirPods",
     "windows.casePopupDesc": "Pokazuj informacje o baterii po otwarciu etui słuchawek AirPods, które są już połączone z tym komputerem."
   }

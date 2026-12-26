@@ -345,6 +345,8 @@
     "popup.metaCase": "Case {pct}%",
     "popup.caseOpen": "Case open",
     "popup.caseA11y": "{name}. Case open. Battery information.",
+    "windows.autoHandoff": "Automatic handoff",
+    "windows.autoHandoffDesc": "When you play something on this PC, your AirPods connect from your other device. A minute after the sound stops, WPods lets them go. Never during a call.",
     "windows.casePopup": "AirPods case popup",
     "windows.casePopupDesc": "Show battery information when you open the case of AirPods already connected to this PC.",
     "popup.openMain": "Open WPods",

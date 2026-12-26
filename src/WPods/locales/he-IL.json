@@ -348,6 +348,8 @@
     "popup.connectedA11y": "{name} מחובר. מידע על הסוללה.",
     "popup.openMain": "פתיחת WPods",
     "popup.openMainHint": "פתיחת WPods (Ctrl+O)",
+    "windows.autoHandoff": "העברה אוטומטית",
+    "windows.autoHandoffDesc": "כשמפעילים משהו במחשב זה, ה‑AirPods מתחברות אליו מהמכשיר השני. דקה אחרי שהצליל נפסק, WPods משחררת אותן. אף פעם לא במהלך שיחה.",
     "windows.casePopup": "חלונית קופצת למארז AirPods",
     "windows.casePopupDesc": "הצגת מידע על הסוללה בעת פתיחת המארז של AirPods שכבר מחוברות למחשב זה."
   }

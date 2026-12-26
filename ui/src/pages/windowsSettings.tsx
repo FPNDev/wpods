@@ -103,6 +103,15 @@ export const createWindowsSettings = (ctx: Ctx): Page => {
       post({ type: 'setCasePopup', value });
     },
   });
+  const autoHandoff = createSwitchRow({
+    id: 'autoHandoffTitle',
+    title: 'windows.autoHandoff',
+    desc: 'windows.autoHandoffDesc',
+    onChange: (value) => {
+      store.autoHandoff = value;
+      post({ type: 'setAutoHandoff', value });
+    },
+  });
   const accent = createSwitchRow({
     id: 'accentTitle',
     title: 'windows.accent',
@@ -201,6 +210,7 @@ export const createWindowsSettings = (ctx: Ctx): Page => {
               <Icon name="chevron-right" />
             </span>
           </button>
+          {autoHandoff.row}
           {startup.row}
           {casePopup.row}
           <div class="wp-row wp-row--stack">
@@ -295,6 +305,7 @@ export const createWindowsSettings = (ctx: Ctx): Page => {
     renderHost(latencyMic, d.host.lowLatencyMic, locked);
     setHidden(latencyMicNote, !d.host.lowLatencyMic || hdVoiceOn);
     setHidden(latencyMicHdNote, !d.host.lowLatencyMic || !hdVoiceOn);
+    setChecked(autoHandoff.input, store.autoHandoff);
     setChecked(startup.input, store.startup);
     setChecked(casePopup.input, store.showCasePopup);
     theme.set(getTheme());

@@ -348,6 +348,8 @@
     "popup.connectedA11y": "{name} connectats. Informació de la bateria.",
     "popup.openMain": "Obre WPods",
     "popup.openMainHint": "Obre WPods (Ctrl+O)",
+    "windows.autoHandoff": "Canvi automàtic",
+    "windows.autoHandoffDesc": "Quan reprodueixes alguna cosa en aquest PC, els AirPods s’hi connecten des de l’altre dispositiu. Un minut després que s’aturi el so, WPods els allibera. Mai durant una trucada.",
     "windows.casePopup": "Finestra emergent de l’estoig dels AirPods",
     "windows.casePopupDesc": "Mostra informació de la bateria quan obres l’estoig d’uns AirPods que ja estan connectats a aquest PC."
   }

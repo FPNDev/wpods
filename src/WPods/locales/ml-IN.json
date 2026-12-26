@@ -348,6 +348,8 @@
     "popup.connectedA11y": "{name} കണക്റ്റ് ചെയ്തു. ബാറ്ററി വിവരങ്ങൾ.",
     "popup.openMain": "WPods തുറക്കുക",
     "popup.openMainHint": "WPods തുറക്കുക (Ctrl+O)",
+    "windows.autoHandoff": "സ്വയമേവയുള്ള കൈമാറ്റം",
+    "windows.autoHandoffDesc": "ഈ PC-യിൽ എന്തെങ്കിലും പ്ലേ ചെയ്യുമ്പോൾ നിങ്ങളുടെ AirPods മറ്റേ ഉപകരണത്തിൽ നിന്ന് ഇവിടേക്ക് കണക്റ്റ് ചെയ്യും. ശബ്ദം നിലച്ച് ഒരു മിനിറ്റിന് ശേഷം WPods അവയെ വിട്ടുകൊടുക്കും. കോളിനിടെ ഒരിക്കലുമില്ല.",
     "windows.casePopup": "AirPods കെയ്സ് പോപ്പ്അപ്പ്",
     "windows.casePopupDesc": "ഈ PC-യിലേക്ക് ഇതിനകം കണക്റ്റ് ചെയ്ത AirPods-ന്റെ കെയ്സ് തുറക്കുമ്പോൾ ബാറ്ററി വിവരങ്ങൾ കാണിക്കുക."
   }

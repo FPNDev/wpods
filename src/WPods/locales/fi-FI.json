@@ -348,6 +348,8 @@
     "popup.connectedA11y": "{name} yhdistetty. Akun tiedot.",
     "popup.openMain": "Avaa WPods",
     "popup.openMainHint": "Avaa WPods (Ctrl+O)",
+    "windows.autoHandoff": "Automaattinen siirto",
+    "windows.autoHandoffDesc": "Kun toistat jotain tällä tietokoneella, AirPods-kuulokkeesi yhdistyvät siihen toisesta laitteesta. Minuutin kuluttua äänen loppumisesta WPods vapauttaa ne. Ei koskaan puhelun aikana.",
     "windows.casePopup": "AirPods-kotelon ponnahdusikkuna",
     "windows.casePopupDesc": "Näytä akun tiedot, kun avaat tähän tietokoneeseen jo yhdistettyjen AirPods-kuulokkeiden kotelon."
   }

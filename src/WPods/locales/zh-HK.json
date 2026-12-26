@@ -348,6 +348,8 @@
     "popup.connectedA11y": "{name} 已連接。電量資料。",
     "popup.openMain": "開啟 WPods",
     "popup.openMainHint": "開啟 WPods (Ctrl+O)",
+    "windows.autoHandoff": "自動切換",
+    "windows.autoHandoffDesc": "在這部電腦播放內容時，AirPods 會從另一部裝置切換過來。聲音停止一分鐘後，WPods 會中斷連接。通話期間不會切換。",
     "windows.casePopup": "AirPods 充電盒彈出視窗",
     "windows.casePopupDesc": "打開已連接至這部電腦的 AirPods 充電盒時，顯示電量資料。"
   }

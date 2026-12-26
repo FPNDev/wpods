@@ -348,6 +348,8 @@
     "popup.connectedA11y": "{name} so povezane. Podatki o bateriji.",
     "popup.openMain": "Odpri WPods",
     "popup.openMainHint": "Odpri WPods (Ctrl+O)",
+    "windows.autoHandoff": "Samodejni preklop",
+    "windows.autoHandoffDesc": "Ko na tem računalniku nekaj predvajate, se slušalke AirPods povežejo z njim z druge naprave. Minuto po tem, ko zvok utihne, jih WPods sprosti. Nikoli med klicem.",
     "windows.casePopup": "Pojavno okno škatlice za AirPods",
     "windows.casePopupDesc": "Prikaži podatke o bateriji, ko odprete škatlico slušalk AirPods, ki so že povezane s tem računalnikom."
   }

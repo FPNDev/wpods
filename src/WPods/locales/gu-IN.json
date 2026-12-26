@@ -348,6 +348,8 @@
     "popup.connectedA11y": "{name} કનેક્ટ થયું. બૅટરીની માહિતી.",
     "popup.openMain": "WPods ખોલો",
     "popup.openMainHint": "WPods ખોલો (Ctrl+O)",
+    "windows.autoHandoff": "ઑટોમૅટિક હૅન્ડઑફ",
+    "windows.autoHandoffDesc": "તમે આ PC પર કંઈક ચલાવો ત્યારે તમારા AirPods બીજા ઉપકરણ પરથી અહીં કનેક્ટ થાય છે. અવાજ બંધ થયાની એક મિનિટ પછી WPods તેમને છોડી દે છે. કૉલ દરમિયાન ક્યારેય નહીં.",
     "windows.casePopup": "AirPods કેસ પૉપઅપ",
     "windows.casePopupDesc": "આ PC સાથે પહેલેથી કનેક્ટ થયેલા AirPodsનો કેસ ખોલો ત્યારે બૅટરીની માહિતી બતાવો."
   }

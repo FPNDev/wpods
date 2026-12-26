@@ -348,6 +348,8 @@
     "popup.connectedA11y": "{name} เชื่อมต่อแล้ว ข้อมูลแบตเตอรี่",
     "popup.openMain": "เปิด WPods",
     "popup.openMainHint": "เปิด WPods (Ctrl+O)",
+    "windows.autoHandoff": "สลับอัตโนมัติ",
+    "windows.autoHandoffDesc": "เมื่อคุณเล่นเสียงบนพีซีเครื่องนี้ AirPods จะย้ายมาเชื่อมต่อที่นี่จากอุปกรณ์อื่น หนึ่งนาทีหลังจากเสียงหยุด WPods จะตัดการเชื่อมต่อ จะไม่สลับระหว่างการโทร",
     "windows.casePopup": "ป๊อปอัปเคส AirPods",
     "windows.casePopupDesc": "แสดงข้อมูลแบตเตอรี่เมื่อเปิดเคส AirPods ที่เชื่อมต่อกับพีซีเครื่องนี้อยู่แล้ว"
   }

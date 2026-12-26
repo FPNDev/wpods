@@ -348,6 +348,8 @@
     "popup.connectedA11y": "{name} ಸಂಪರ್ಕಗೊಂಡಿದೆ. ಬ್ಯಾಟರಿ ಮಾಹಿತಿ.",
     "popup.openMain": "WPods ತೆರೆಯಿರಿ",
     "popup.openMainHint": "WPods ತೆರೆಯಿರಿ (Ctrl+O)",
+    "windows.autoHandoff": "ಸ್ವಯಂಚಾಲಿತ ಹಸ್ತಾಂತರ",
+    "windows.autoHandoffDesc": "ಈ ಪಿಸಿಯಲ್ಲಿ ಏನನ್ನಾದರೂ ಪ್ಲೇ ಮಾಡಿದಾಗ, ನಿಮ್ಮ AirPods ಇನ್ನೊಂದು ಸಾಧನದಿಂದ ಇಲ್ಲಿಗೆ ಸಂಪರ್ಕಗೊಳ್ಳುತ್ತವೆ. ಧ್ವನಿ ನಿಂತ ಒಂದು ನಿಮಿಷದ ನಂತರ WPods ಅವುಗಳನ್ನು ಬಿಡುಗಡೆ ಮಾಡುತ್ತದೆ. ಕರೆಯ ಸಮಯದಲ್ಲಿ ಎಂದಿಗೂ ಇಲ್ಲ.",
     "windows.casePopup": "AirPods ಕೇಸ್ ಪಾಪ್‌ಅಪ್",
     "windows.casePopupDesc": "ಈ ಪಿಸಿಗೆ ಈಗಾಗಲೇ ಸಂಪರ್ಕಗೊಂಡಿರುವ AirPods ಕೇಸ್ ತೆರೆದಾಗ ಬ್ಯಾಟರಿ ಮಾಹಿತಿ ತೋರಿಸಿ."
   }

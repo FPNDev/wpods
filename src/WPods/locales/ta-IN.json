@@ -348,6 +348,8 @@
     "popup.connectedA11y": "{name} இணைக்கப்பட்டது. பேட்டரி தகவல்.",
     "popup.openMain": "WPodsஐத் திற",
     "popup.openMainHint": "WPodsஐத் திற (Ctrl+O)",
+    "windows.autoHandoff": "தானியங்கி மாற்றம்",
+    "windows.autoHandoffDesc": "இந்த PCயில் எதையாவது இயக்கும்போது, உங்கள் AirPods மற்ற சாதனத்திலிருந்து இங்கே இணையும். ஒலி நின்று ஒரு நிமிடத்திற்குப் பிறகு WPods அவற்றை விடுவிக்கும். அழைப்பின்போது ஒருபோதும் இல்லை.",
     "windows.casePopup": "AirPods கேஸ் பாப்அப்",
     "windows.casePopupDesc": "இந்த PCயுடன் ஏற்கெனவே இணைக்கப்பட்ட AirPodsஇன் கேஸைத் திறக்கும்போது பேட்டரி தகவலைக் காட்டு."
   }

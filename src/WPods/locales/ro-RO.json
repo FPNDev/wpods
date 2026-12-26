@@ -348,6 +348,8 @@
     "popup.connectedA11y": "{name} sunt conectate. Informații despre baterie.",
     "popup.openMain": "Deschideți WPods",
     "popup.openMainHint": "Deschideți WPods (Ctrl+O)",
+    "windows.autoHandoff": "Comutare automată",
+    "windows.autoHandoffDesc": "Când redați ceva pe acest PC, căștile AirPods se conectează aici de la celălalt dispozitiv. La un minut după ce sunetul se oprește, WPods le eliberează. Niciodată în timpul unui apel.",
     "windows.casePopup": "Fereastra pop-up a casetei AirPods",
     "windows.casePopupDesc": "Afișează informații despre baterie când deschideți caseta căștilor AirPods deja conectate la acest PC."
   }

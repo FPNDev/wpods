@@ -49,6 +49,8 @@ public sealed record UiPrefs
     public bool UseAccent { get; init; }
     /// <summary>The battery popup when the case of a connected pair opens. Null (never set) = on.</summary>
     public bool? ShowCasePopup { get; init; }
+    /// <summary>Playing sound on this PC takes the AirPods over from another device (AutoHandoff).</summary>
+    public bool AutoHandoff { get; init; }
     /// <summary>"system" (Windows UI language) or a locale file's ISO code.</summary>
     public string Language { get; init; } = "system";
     /// <summary>Main window height in DIPs.</summary>

@@ -348,6 +348,8 @@
     "popup.connectedA11y": "{name} er forbundet. Batterioplysninger.",
     "popup.openMain": "Åbn WPods",
     "popup.openMainHint": "Åbn WPods (Ctrl+O)",
+    "windows.autoHandoff": "Automatisk skift",
+    "windows.autoHandoffDesc": "Når du afspiller noget på denne pc, opretter dine AirPods forbindelse hertil fra den anden enhed. Et minut efter at lyden stopper, frigiver WPods dem. Aldrig under et opkald.",
     "windows.casePopup": "Pop op-vindue for AirPods-etui",
     "windows.casePopupDesc": "Vis batterioplysninger, når du åbner etuiet til AirPods, der allerede er forbundet til denne pc."
   }

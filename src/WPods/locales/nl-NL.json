@@ -348,6 +348,8 @@
     "popup.connectedA11y": "{name} verbonden. Batterij-informatie.",
     "popup.openMain": "WPods openen",
     "popup.openMainHint": "WPods openen (Ctrl+O)",
+    "windows.autoHandoff": "Automatisch overnemen",
+    "windows.autoHandoffDesc": "Als je iets afspeelt op deze pc, worden je AirPods overgenomen van het andere apparaat. Een minuut nadat het geluid stopt, geeft WPods ze weer vrij. Nooit tijdens een gesprek.",
     "windows.casePopup": "Pop-up voor AirPods-case",
     "windows.casePopupDesc": "Toon batterij-informatie wanneer je de case opent van AirPods die al met deze pc zijn verbonden."
   }

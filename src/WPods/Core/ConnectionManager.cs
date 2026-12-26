@@ -247,9 +247,12 @@ public sealed class ConnectionManager : IAsyncDisposable
             // request would drop the link the user just reconnected.
             for (int attempt = 1; attempt <= 2 && _link.IsUp(address) && GetIdle(address) == IdleReason.UserDisconnected; attempt++)
             {
-                int hr = await Task.Run(() => Native.wpn_bt_disconnect_audio(address)).ConfigureAwait(false);
-                Log.Info("conn", $"DisconnectAsync {Mac.Format(address)}: disconnect audio attempt {attempt}/2 hr=0x{hr:X8}");
-                if (hr < 0)
+                // With A2DP offload (Intel Smart Sound) Windows wires the output to the PC's audio driver, and the audio
+                // request finds nothing to disconnect: attempt 2 drops the link itself.
+                bool dropLink = attempt == 2;
+                int hr = await Task.Run(() => dropLink ? Native.DisconnectLink(address) : Native.wpn_bt_disconnect_audio(address)).ConfigureAwait(false);
+                Log.Info("conn", $"DisconnectAsync {Mac.Format(address)}: disconnect {(dropLink ? "link" : "audio")} attempt {attempt}/2 result=0x{hr:X8}");
+                if (dropLink ? hr != 0 : hr < 0)
                 {
                     continue;
                 }

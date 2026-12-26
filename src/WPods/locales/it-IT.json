@@ -345,6 +345,8 @@
     "popup.metaCase": "Custodia {pct}%",
     "popup.caseOpen": "Custodia aperta",
     "popup.caseA11y": "{name}. Custodia aperta. Informazioni sulla batteria.",
+    "windows.autoHandoff": "Passaggio automatico",
+    "windows.autoHandoffDesc": "Quando riproduci qualcosa su questo PC, gli AirPods si collegano qui dall'altro dispositivo. Un minuto dopo la fine dell'audio, WPods li rilascia. Mai durante una chiamata.",
     "windows.casePopup": "Popup custodia AirPods",
     "windows.casePopupDesc": "Mostra le batterie quando apri la custodia degli AirPods già collegati a questo PC.",
     "popup.openMain": "Apri wpods",

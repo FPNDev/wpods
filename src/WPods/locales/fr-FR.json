@@ -348,6 +348,8 @@
     "popup.connectedA11y": "{name} connectés. Informations sur la batterie.",
     "popup.openMain": "Ouvrir WPods",
     "popup.openMainHint": "Ouvrir WPods (Ctrl+O)",
+    "windows.autoHandoff": "Transfert automatique",
+    "windows.autoHandoffDesc": "Lorsque vous lancez une lecture sur ce PC, vos AirPods s’y connectent depuis l’autre appareil. Une minute après l’arrêt du son, WPods les libère. Jamais pendant un appel.",
     "windows.casePopup": "Fenêtre du boîtier des AirPods",
     "windows.casePopupDesc": "Affiche les informations sur la batterie lorsque vous ouvrez le boîtier d’AirPods déjà connectés à ce PC."
   }

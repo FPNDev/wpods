@@ -69,10 +69,12 @@ internal static class Program
         var nearby = new NearbyService(connections);
         // Opening the case releases a pair the user disconnected while Windows still has its link up.
         nearby.CaseOpened += connections.OnCaseOpened;
-        var app = new TrayApp(settings, connections, nearby, mic, keepAlive, ducker, mixer, locales, startHidden: startup);
+        var handoff = new AutoHandoff(connections, nearby);
+        var app = new TrayApp(settings, connections, nearby, handoff, mic, keepAlive, ducker, mixer, locales, startHidden: startup);
         using var defaultOutput = new DefaultOutputWatcher(connections);
         connections.Start();
         nearby.Start();
+        handoff.SetEnabled(settings.Ui.AutoHandoff);
         Application.Run(app);
 
         activationWait.Unregister(null);
