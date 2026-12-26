@@ -150,7 +150,8 @@ internal sealed class Engine
             MicDevice.ForgetAllDevnodes();
             Log.Info("radio", $"forgot {forgotten} hidden audio device nodes of the virtual adapter");
         }
-        if (!RadioDriver.IsOnWinUsb(id))
+        // While the adapter restarts its service can be unreadable even though it is still bound to WinUSB.
+        if (!RadioDriver.IsOnWinUsb(id) && !RadioDriver.BoundToWinUsb(id))
         {
             return restored;
         }
@@ -166,19 +167,30 @@ internal sealed class Engine
         {
             Log.Warn("radio", $"Device IDs of LE devices not stored: {e.Message}");
         }
+        return RestorePresent(id, replug: Uninstalling) && restored;
+    }
+
+    private static bool RestorePresent(string id, bool replug)
+    {
         try
         {
-            // A re-plug starts the native driver when Windows asks for a restart (the adapter is still held), and on
-            // uninstall makes Windows set the adapter's devices up fresh from the pairing data.
-            if (RadioDriver.RestoreNative(id) || Uninstalling)
+            // A re-plug starts a pending driver and refreshes the paired devices on uninstall.
+            if (RadioDriver.RestoreNative(id) || replug)
             {
                 RadioDriver.CyclePort(id);
             }
-            return restored;
+            // The adapter can be unplugged here. If it is still on WinUSB, keep its instance ID
+            // so --restore-native can try again.
+            if (RadioDriver.BoundToWinUsb(id))
+            {
+                Log.Warn("radio", $"{id} is still on WinUSB");
+                return false;
+            }
+            return true;
         }
         catch (Exception e) when (e is Win32Exception or InvalidOperationException)
         {
-            Log.Error("radio", "restoring the native driver failed", e);
+            Log.Error("radio", $"restoring the native driver on {id} failed", e);
             return false;
         }
     }
@@ -198,18 +210,7 @@ internal sealed class Engine
                 restored &= GiveBackUnplugged(bound);
                 continue;
             }
-            try
-            {
-                if (RadioDriver.RestoreNative(bound))
-                {
-                    RadioDriver.CyclePort(bound);
-                }
-            }
-            catch (Exception e) when (e is Win32Exception or InvalidOperationException)
-            {
-                Log.Error("radio", $"restoring the native driver on {bound} failed", e);
-                restored = false;
-            }
+            restored &= RestorePresent(bound, replug: false);
         }
         return restored;
     }
