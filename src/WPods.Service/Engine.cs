@@ -311,19 +311,37 @@ internal sealed class Engine
         _unusedTimer = new Timer(_ => RestoreUnused(), null, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
     }
 
-    public void Stop(bool restoreNative)
+    public void Stop(bool restoreNative, Action<int>? requestTime = null)
     {
         _unusedTimer?.Dispose();
         _removedWatch?.Dispose();
         _stop.Cancel();
         DetachMic();
         _micChanged.Set();
-        _supervisor?.Join(10000);
+        const int waitMs = 10000, maxWaitMs = 180000;
+        _supervisor?.Join(waitMs);
         _micThread?.Join(5000);
         _server?.Dispose();
         Updater?.Dispose();
         if (restoreNative)
         {
+            // On a manual stop there is no uninstaller to retry. A driver switch can take minutes.
+            if (_supervisor?.IsAlive == true && !Uninstalling)
+            {
+                for (int waited = waitMs; waited < maxWaitMs; waited += waitMs)
+                {
+                    requestTime?.Invoke(30000);
+                    if (_supervisor.Join(waitMs))
+                    {
+                        break;
+                    }
+                }
+            }
+            if (_supervisor?.IsAlive == true)
+            {
+                Log.Warn("radio", "the supervisor is still running, cannot restore the native driver");
+                return;
+            }
             RestoreNative();
         }
     }
@@ -719,6 +737,10 @@ internal sealed class Engine
             {
                 return "service stopping";
             }
+        }
+        if (_stop.IsCancellationRequested)
+        {
+            return "service stopping";
         }
         // Forget the native adapter's now hidden audio nodes, or Windows numbers the virtual adapter's twins
         // ("Headphones (2- AirPods Pro)").

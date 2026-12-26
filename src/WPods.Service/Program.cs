@@ -87,7 +87,7 @@ internal sealed class WPodsService : ServiceBase
     {
         Log.Info("service", "stop");
         RequestAdditionalTime(30000);
-        _engine?.Stop(restoreNative: !Engine.KeepAdapterOnStop);
+        _engine?.Stop(restoreNative: !Engine.KeepAdapterOnStop, requestTime: RequestAdditionalTime);
     }
 
     protected override void OnShutdown()
