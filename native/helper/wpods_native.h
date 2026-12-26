@@ -53,6 +53,8 @@ void __stdcall wpn_media_forget(void);
 // the present BTHENUM\DEV_<address> devnode; A2DP and Hands-Free endpoints share it), 0 if not or
 // if there is no default render endpoint, negative HRESULT on error.
 int32_t __stdcall wpn_audio_is_default_output(uint64_t btAddress);
+// -1 reads, 0..100 sets the system output level. Returns the actual percent, -1 on failure.
+int32_t __stdcall wpn_system_volume(int32_t percent);
 // Returns 1 if an app records from the paired Classic BT device's mic (an active audio session on a
 // capture endpoint with its container ID: only Hands-Free has one), 0 if not or if there is no such
 // endpoint, negative HRESULT on error. Synchronous, call off the UI thread.

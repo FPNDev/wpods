@@ -18,4 +18,8 @@ internal static unsafe partial class NearbyNative
     [LibraryImport("wpods_native.dll")]
     [UnmanagedCallConv(CallConvs = [typeof(CallConvStdcall)])]
     public static partial int wpn_bt_connect_audio(ulong btAddress);
+
+    [LibraryImport("wpods_native.dll")]
+    [UnmanagedCallConv(CallConvs = [typeof(CallConvStdcall)])]
+    public static partial int wpn_system_volume(int percent);
 }

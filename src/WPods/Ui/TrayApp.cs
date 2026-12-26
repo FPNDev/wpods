@@ -137,6 +137,7 @@ internal sealed partial class TrayApp : ApplicationContext
         StartHotkeys();
         _hideTimer.Tick += OnHideTimer;
         _popupTimer.Tick += OnPopupTimer;
+        _outsideClick.Tick += CheckOutsideClick;
         _tray = new NotifyIcon();
         _tray.MouseClick += OnTrayClick;
 
@@ -409,18 +410,15 @@ internal sealed partial class TrayApp : ApplicationContext
         }
         if ((dirty & Dirty.Offers) != 0)
         {
-            // No nearby offers while the adapter cannot be used.
-            _offers = _adapterUnsupported ? [] : _nearby.Offers;
-            _offerByAddress.Clear();
-            foreach (NearbyOffer offer in _offers)
-            {
-                _offerByAddress[offer.Address] = offer;
-            }
             dirty |= Dirty.Devices;
         }
         if ((dirty & Dirty.Devices) != 0)
         {
             _devices = _connections.GetDevices();
+        }
+        if ((dirty & (Dirty.Offers | Dirty.Devices | Dirty.Status | Dirty.Battery)) != 0 && RefreshConnectionCards(session))
+        {
+            dirty |= Dirty.Offers;
         }
         if ((dirty & Dirty.Mic) != 0)
         {
@@ -452,6 +450,11 @@ internal sealed partial class TrayApp : ApplicationContext
         if ((dirty & Dirty.Offers) != 0)
         {
             UpdatePopup();
+        }
+        else if ((dirty & (Dirty.Status | Dirty.Checking | Dirty.Settings | Dirty.Caps | Dirty.Ear |
+            Dirty.Battery | Dirty.ListeningMode)) != 0)
+        {
+            RefreshPopupControls();
         }
         if ((dirty & Dirty.Toast) != 0)
         {
@@ -689,7 +692,7 @@ internal sealed partial class TrayApp : ApplicationContext
             case IdleReason.AttachGaveUp:
                 return "attachFailed";
         }
-        if (device.LinkUp)
+        if (device.LinkUp && _connections.CanJoin(device.Address))
         {
             // "Reconnecting" only while WPods retries; otherwise a link just brought up is being joined.
             return _connections.IsRetrying(device.Address) ? "reconnecting" : "connecting";
@@ -706,6 +709,7 @@ internal sealed partial class TrayApp : ApplicationContext
     {
         if (e.Button == MouseButtons.Right)
         {
+            SetTrayPanel(false);
             ShowTrayMenu();
             return;
         }
@@ -713,16 +717,7 @@ internal sealed partial class TrayApp : ApplicationContext
         {
             return;
         }
-        if (_mainShown && _main!.WindowState != FormWindowState.Minimized)
-        {
-            Log.Info("ui", "tray click: hide window");
-            HideMain();
-        }
-        else
-        {
-            Log.Info("ui", "tray click: show window");
-            ShowMain();
-        }
+        SetTrayPanel(!_trayPanel);
     }
 
     private void UpdateTray()
@@ -828,6 +823,7 @@ internal sealed partial class TrayApp : ApplicationContext
         switch (choice)
         {
             case TrayMenu.Open:
+                SetTrayPanel(false);
                 ShowMain();
                 break;
             case TrayMenu.Startup:
@@ -905,6 +901,7 @@ internal sealed partial class TrayApp : ApplicationContext
         }
         Log.Info("ui", "exit requested");
         _exiting = true;
+        _outsideClick.Dispose();
         DestroyPopup();
         DestroyOsd();
         DestroyMain();

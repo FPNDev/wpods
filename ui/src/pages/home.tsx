@@ -2,6 +2,7 @@
 import { createBatteries } from '../components/batteryRing';
 import { createBusy, NavRow, Note } from '../components/common';
 import { createDeviceMenu } from '../components/deviceMenu';
+import { createListeningModes } from '../components/listeningModes';
 import { createSegmented } from '../components/segmented';
 import { createSwitchRow, type SwitchRow } from '../components/switchRow';
 import {
@@ -19,7 +20,6 @@ import type {
   Capability,
   Conn,
   HeartRate,
-  ListeningMode,
   MicMode,
   MicSide,
   State,
@@ -214,28 +214,9 @@ export const createHome = (ctx: Ctx): Page => {
   ncOneBud.hidden = true;
   const ncOutOfEar = Note({ label: 'nc.outOfEarNote', id: 'ncOutOfEar' });
   ncOutOfEar.hidden = true;
-  const nc = createSegmented<ListeningMode>({
-    name: 'nc',
-    legend: 'nc.title',
-    icons: true,
-    items: [
-      { value: 'off', label: 'nc.off', icon: 'nc-off' },
-      {
-        value: 'transparency',
-        label: 'nc.transparency',
-        icon: 'nc-transparency',
-      },
-      { value: 'adaptive', label: 'nc.adaptive', icon: 'nc-adaptive' },
-      {
-        value: 'noiseCancellation',
-        label: 'nc.noiseCancellation',
-        icon: 'nc-anc',
-      },
-    ],
-    onChange: (mode) => {
-      setState('listeningMode', mode);
-      post({ type: 'setListeningMode', mode });
-    },
+  const nc = createListeningModes('nc', (mode) => {
+    setState('listeningMode', mode);
+    post({ type: 'setListeningMode', mode });
   });
   const ncBusy = createBusy(nc.el, nc.el.elements);
 

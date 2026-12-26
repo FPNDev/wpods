@@ -8,6 +8,7 @@
 #include <mmdeviceapi.h>
 #include <audioclient.h>
 #include <audiopolicy.h>
+#include <endpointvolume.h>
 #include <avrt.h>
 #include <ks.h>
 #include <ksmedia.h>
@@ -1590,6 +1591,31 @@ private:
 };
 
 } // namespace
+
+// Resolve the current Windows master endpoint for every call so output
+// switches never leave the popup controlling the previous device.
+int32_t __stdcall wpn_system_volume(int32_t percent)
+{
+    if (percent < -1 || percent > 100) {
+        return -1;
+    }
+    try {
+        winrt::check_hresult(ensure_mta());
+        auto const enumerator = winrt::create_instance<IMMDeviceEnumerator>(__uuidof(MMDeviceEnumerator));
+        winrt::com_ptr<IMMDevice> device;
+        winrt::check_hresult(enumerator->GetDefaultAudioEndpoint(eRender, eConsole, device.put()));
+        winrt::com_ptr<IAudioEndpointVolume> volume;
+        winrt::check_hresult(device->Activate(__uuidof(IAudioEndpointVolume), CLSCTX_ALL, nullptr, volume.put_void()));
+        if (percent >= 0) {
+            winrt::check_hresult(volume->SetMasterVolumeLevelScalar(static_cast<float>(percent) / 100.f, nullptr));
+        }
+        float level = 0;
+        winrt::check_hresult(volume->GetMasterVolumeLevelScalar(&level));
+        return static_cast<int32_t>(std::lround(std::clamp(level, 0.f, 1.f) * 100.f));
+    } catch (...) {
+        return -1;
+    }
+}
 
 int32_t __stdcall wpn_mixer_init(wpn_mixer_event_cb callback, void* ctx)
 {

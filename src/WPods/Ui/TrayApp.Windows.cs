@@ -261,6 +261,7 @@ internal sealed partial class TrayApp
         w.WriteString("windowsLanguageName", NativeUi.NativeDisplayName(NativeUi.UserUiLanguage()));
         WritePrefs(w);
         w.WriteBoolean("startup", StartupRegistration.IsEnabled());
+        w.WriteBoolean("autoConnect", _prefs.AutoConnect);
         w.WriteBoolean("showCasePopup", _prefs.ShowCasePopup != false);
         w.WriteBoolean("firstRun", !_prefs.FirstRunDone);
         w.WriteBoolean("adapterUnsupported", _adapterUnsupported);
@@ -437,7 +438,17 @@ internal sealed partial class TrayApp
         var pane = new WebPane(OnPopupMessage, OnPaneFailed);
         var window = new PopupWindow(PopupBackground, Dark, pane);
         window.ScaleChanged += PlacePopup;
-        window.CloseRequested += HidePopup;
+        window.CloseRequested += () =>
+        {
+            if (_trayPanel)
+            {
+                SetTrayPanel(false);
+            }
+            else
+            {
+                HidePopup();
+            }
+        };
         _popup = window;
         _popupShown = false;
         _popupHeight = 0;
@@ -561,7 +572,10 @@ internal sealed partial class TrayApp
         w.WriteStartArray("offers");
         foreach (NearbyOffer offer in _offers)
         {
-            MessageWriter.WriteOffer(w, offer);
+            DeviceState? state = _connections.Session is { } session && session.Address == offer.Address
+                && _volumeCards.Contains(offer.Address) ? session.State : null;
+            MessageWriter.WriteOffer(w, offer, _volumeCards.Contains(offer.Address) ? _masterVolume : -1, state,
+                state is null ? [] : NoiseOrder.Where(mode => CanSetPopupMode(state, mode)));
         }
         w.WriteEndArray();
     }

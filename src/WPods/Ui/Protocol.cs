@@ -426,7 +426,8 @@ internal sealed class MessageWriter
         w.WriteEndArray();
     }
 
-    public static void WriteOffer(Utf8JsonWriter w, NearbyOffer offer)
+    public static void WriteOffer(Utf8JsonWriter w, NearbyOffer offer, int volume, DeviceState? state,
+        IEnumerable<ListeningMode> enabledModes)
     {
         w.WriteStartObject();
         w.WriteString("id", Mac.Format(offer.Address));
@@ -435,6 +436,20 @@ internal sealed class MessageWriter
         PodBatteries b = offer.Batteries;
         WriteBatteries(w, "batteries", b.Left, b.Right, b.Case, b.Headphone);
         w.WriteString("state", Camel(offer.State));
+        if (state is not null)
+        {
+            WriteListeningMode(w, state);
+            w.WriteStartArray("enabledModes");
+            foreach (ListeningMode mode in enabledModes)
+            {
+                w.WriteStringValue(Camel(mode));
+            }
+            w.WriteEndArray();
+        }
+        if (volume is >= 0 and <= 100)
+        {
+            w.WriteNumber("volume", volume);
+        }
         w.WriteEndObject();
     }
 
