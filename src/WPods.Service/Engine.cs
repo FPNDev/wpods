@@ -324,6 +324,12 @@ internal sealed class Engine
         Updater?.Dispose();
         if (restoreNative)
         {
+            // A driver install can outlast the wait above. Uninstall retries after the service stops.
+            if (_supervisor?.IsAlive == true)
+            {
+                Log.Warn("radio", "skipping native driver restore while the supervisor is still running");
+                return;
+            }
             RestoreNative();
         }
     }
@@ -719,6 +725,10 @@ internal sealed class Engine
             {
                 return "service stopping";
             }
+        }
+        if (_stop.IsCancellationRequested)
+        {
+            return "service stopping";
         }
         // Forget the native adapter's now hidden audio nodes, or Windows numbers the virtual adapter's twins
         // ("Headphones (2- AirPods Pro)").
