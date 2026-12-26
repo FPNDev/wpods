@@ -173,6 +173,19 @@ internal sealed partial class TrayApp
                 SavePrefs(_prefs with { UseAccent = m.Value.GetBoolean() });
                 SendPrefsToPopup();
                 break;
+            case "setAutoConnect" when m.Value.ValueKind is JsonValueKind.True or JsonValueKind.False:
+                SavePrefs(_prefs with { AutoConnect = m.Value.GetBoolean() });
+                _connections.AutoConnectChanged();
+                if (_prefs.AutoConnect)
+                {
+                    _nearby.TryAutoConnect();
+                }
+                else
+                {
+                    _nearby.CancelConnect(automaticOnly: true);
+                }
+                SendDevices();
+                break;
             case "setCasePopup" when m.Value.ValueKind is JsonValueKind.True or JsonValueKind.False:
                 SavePrefs(_prefs with { ShowCasePopup = m.Value.GetBoolean() });
                 break;
@@ -259,7 +272,22 @@ internal sealed partial class TrayApp
             case "popupCancel":
                 _nearby.CancelConnect();
                 break;
+            case "popupVolume" when _popupShown && Mac.TryParse(m.Id, out ulong source) && _volumeCards.Contains(source)
+                && m.Value.ValueKind == JsonValueKind.Number && m.Value.TryGetInt32(out int level) && level is >= 0 and <= 100:
+                SetSystemVolume(level);
+                break;
+            case "popupDisconnect" when _trayPanel && _popupShown && Mac.TryParse(m.Id, out ulong connected)
+                && _volumeCards.Contains(connected) && _connections.Session?.Address == connected:
+                Disconnect(connected, reconnect: false);
+                break;
+            case "popupSetMode" when Mac.TryParse(m.Id, out ulong pair) && MessageWriter.TryParse(m.Mode, out ListeningMode mode):
+                SetPopupMode(pair, mode);
+                break;
+            case "popupCloseTray":
+                SetTrayPanel(false);
+                break;
             case "popupOpenMain":
+                SetTrayPanel(false);
                 ShowMain();
                 break;
             case "popupDismiss" when m.Ids is not null:
@@ -267,6 +295,11 @@ internal sealed partial class TrayApp
                 {
                     if (Mac.TryParse(id, out ulong address))
                     {
+                        if (_directCard?.Address == address)
+                        {
+                            _directCard = null;
+                            MarkDirty(Dirty.Offers);
+                        }
                         _nearby.Dismiss(address);
                     }
                 }
@@ -381,6 +414,7 @@ internal sealed partial class TrayApp
     /// </summary>
     private async Task<bool> ConnectAudioAsync(ulong address)
     {
+        using var request = _connections.ManualConnect(address);
         using var cancel = new CancellationTokenSource(LinkWait);
         var link = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var attached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -468,6 +502,10 @@ internal sealed partial class TrayApp
         if (_connections.Session?.Address == address)
         {
             await _mic.StopStreamAsync();
+            if (_connections.Session?.Address != address)
+            {
+                return;
+            }
             bool ok = await _connections.DisconnectAsync();
             Log.Info("ui", $"disconnect {Mac.Format(address)}: {ok}, reconnect={reconnect}");
             if (!ok)

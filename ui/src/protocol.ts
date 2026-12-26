@@ -163,13 +163,16 @@ export type UpdateInfo = {
 };
 // battery: no offer, the case of a connected pair was opened.
 export type OfferState =
-  'offer' | 'connecting' | 'connected' | 'failed' | 'battery';
+  'offer' | 'connecting' | 'connected' | 'failed' | 'battery' | 'trayConnected' | 'trayDisconnected';
 export type Offer = {
   id: DeviceId;
   name: string;
   art: Art;
   batteries: Batteries;
   state: OfferState;
+  volume?: number;
+  listeningMode?: ListeningMode | null;
+  enabledModes?: ListeningMode[];
 };
 
 type Labels = { labels: Record<string, string>; lang: string; rtl: boolean };
@@ -257,6 +260,7 @@ type MainInit = { type: 'init' } & Labels &
     language: string;
     windowsLanguageName: string;
     startup: boolean;
+    autoConnect: boolean;
     showCasePopup: boolean;
     firstRun: boolean;
     adapterUnsupported: boolean;
@@ -318,6 +322,7 @@ export type MainToHost =
         | 'setHearingAid'
         | 'setAccent'
         | 'setStartup'
+        | 'setAutoConnect'
         | 'setCasePopup'
         | 'setAutoUpdate'
         | 'setMixerEnabled'
@@ -381,6 +386,10 @@ export type PopupToHost =
   | { type: 'popupConnect'; id: DeviceId }
   | { type: 'popupCancel' }
   | { type: 'popupOpenMain' }
+  | { type: 'popupCloseTray' }
+  | { type: 'popupDisconnect'; id: DeviceId }
+  | { type: 'popupVolume'; id: DeviceId; value: number }
+  | { type: 'popupSetMode'; id: DeviceId; mode: ListeningMode }
   | { type: 'popupDismiss'; ids: DeviceId[] }
   | { type: 'popupSize'; height: number };
 

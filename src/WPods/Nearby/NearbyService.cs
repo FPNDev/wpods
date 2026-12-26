@@ -14,6 +14,8 @@ public enum OfferState
     Failed,
     /// <summary>Not an offer: the case of a pair connected to this PC was opened, the popup shows its battery.</summary>
     Battery,
+    TrayConnected,
+    TrayDisconnected,
 }
 
 /// <summary>One nearby pair offered for connecting, or connected and shown with its battery.</summary>
@@ -107,12 +109,21 @@ public sealed class NearbyService : IDisposable
         RestartScan();
     }
 
-    /// <summary>
-    /// User clicked Connect (or Retry): asks Windows to connect audio, waits up to 10 s for the link, then switches the
-    /// session to this pair. The only place that pages the AirPods.
-    /// </summary>
-    public async Task ConnectAsync(ulong address)
+    // Only a new offer (or turning the preference on) starts an automatic
+    // attempt. Repeated adverts, Cancel and a failed attempt never loop.
+    public void TryAutoConnect()
     {
+        var available = Offers.Where(o => o.State == OfferState.Offer).ToArray();
+        var pick = available.FirstOrDefault(o => o.Address == _connections.LastUsed) ?? available.FirstOrDefault();
+        if (pick is not null)
+        {
+            _ = ConnectAsync(pick.Address, automatic: true);
+        }
+    }
+
+    public async Task ConnectAsync(ulong address, bool automatic = false)
+    {
+        using var request = automatic ? null : _connections.ManualConnect(address);
         var link = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         Pair? pair;
         lock (_lock)
@@ -122,6 +133,12 @@ public sealed class NearbyService : IDisposable
                 Log.Info("nearby", $"connect {Mac.Format(address)}: ignored, offer state={pair?.Offer?.State.ToString() ?? "none"}");
                 return;
             }
+            if (automatic && (!_connections.Settings.Ui.AutoConnect || _connections.ShownSession is not null ||
+                offer.State != OfferState.Offer || pair.LinkUp || _pairs.Values.Any(p => p.Link is not null)))
+            {
+                return;
+            }
+            pair.Automatic = automatic;
             pair.Link = link;
             // SetLinkUp completes the wait only when the link comes up; a Retry after a failed attach finds it up already.
             if (pair.LinkUp)
@@ -139,7 +156,8 @@ public sealed class NearbyService : IDisposable
         long deadline = Environment.TickCount64 + (long)ConnectTimeout.TotalMilliseconds;
         try
         {
-            int hr = await Task.Run(() => NearbyNative.wpn_bt_connect_audio(address)).ConfigureAwait(false);
+            int hr = await Task.Run(() => !link.Task.IsCanceled && (!automatic || _connections.Settings.Ui.AutoConnect)
+                ? NearbyNative.wpn_bt_connect_audio(address) : -1).ConfigureAwait(false);
             Log.Info("nearby", $"connect {Mac.Format(address)}: connect audio hr=0x{hr:X8}");
             await link.Task.WaitAsync(Remaining(deadline)).ConfigureAwait(false);
             Log.Info("nearby", $"connect {Mac.Format(address)}: link up, attaching");
@@ -173,7 +191,7 @@ public sealed class NearbyService : IDisposable
             if (changed)
             {
                 pair.Link = null;
-                pair.Offer = pair.Offer! with { State = result };
+                pair.Offer = result == OfferState.Connected && !pair.LinkUp ? null : pair.Offer! with { State = result };
                 Publish();
             }
             Log.Info("nearby", $"connect {Mac.Format(address)}: result {result}{(changed ? "" : " (offer already changed, not applied)")}");
@@ -217,14 +235,14 @@ public sealed class NearbyService : IDisposable
     }
 
     /// <summary>Stops waiting for every connect in progress; those offers go back to <see cref="OfferState.Offer"/>.</summary>
-    public void CancelConnect()
+    public void CancelConnect(bool automaticOnly = false)
     {
         bool changed = false;
         lock (_lock)
         {
             foreach (Pair pair in _pairs.Values)
             {
-                if (pair.Link is not null && pair.Offer is { } offer)
+                if (pair.Link is not null && (!automaticOnly || pair.Automatic) && pair.Offer is { } offer)
                 {
                     pair.CancelConnect();
                     pair.Offer = offer with { State = OfferState.Offer };
@@ -350,6 +368,7 @@ public sealed class NearbyService : IDisposable
         bool changed;
         bool nearbyChanged;
         ulong caseOpened = 0;
+        ulong offered = 0;
         lock (_lock)
         {
             if (!_resolved.TryGetValue(address, out Pair? pair))
@@ -378,7 +397,12 @@ public sealed class NearbyService : IDisposable
             bool wasNearby = pair.Nearby;
             bool wasOpen = pair.LidOpen;
             bool wasBudInCase = pair.BudInCase;
+            bool hadOffer = pair.Offer is not null;
             changed = Update(pair, data, model, batteries);
+            if (!hadOffer && pair.Offer?.State == OfferState.Offer && _connections.Settings.Ui.AutoConnect)
+            {
+                offered = pair.Address;
+            }
             nearbyChanged = pair.Nearby != wasNearby;
             if (((!wasOpen && pair.LidOpen) || (wasBudInCase && !pair.BudInCase)) && Models.FromModelNumber(pair.ModelNumber)?.SingleBattery != true)
             {
@@ -390,6 +414,10 @@ public sealed class NearbyService : IDisposable
             }
         }
         Raise(changed, nearbyChanged);
+        if (offered != 0)
+        {
+            _ = ConnectAsync(offered, automatic: true);
+        }
         if (caseOpened != 0)
         {
             CaseOpened?.Invoke(caseOpened);
@@ -457,7 +485,7 @@ public sealed class NearbyService : IDisposable
         if (pair.Offer is { } offer)
         {
             bool connected = offer.State is OfferState.Connected or OfferState.Battery;
-            if (!offer.Model.SingleBattery && !pair.LidOpen && offer.State != OfferState.Connecting && (budInCase || !connected))
+            if (!offer.Model.SingleBattery && !pair.LidOpen && offer.State is not (OfferState.Connecting or OfferState.Connected) && (budInCase || !connected))
             {
                 Log.Info("nearby", $"offer {Mac.Format(pair.Address)} removed: lid closed (was {offer.State})");
                 pair.Offer = null;
@@ -470,7 +498,7 @@ public sealed class NearbyService : IDisposable
             pair.Offer = offer with { Batteries = batteries };
             return true;
         }
-        if (pair.LinkUp)
+        if (pair.LinkUp && _connections.CanJoin(pair.Address))
         {
             if (!caseOpened || model.SingleBattery || _connections.Settings.Ui.ShowCasePopup == false)
             {
@@ -562,7 +590,7 @@ public sealed class NearbyService : IDisposable
 
     // Under _lock. A link that comes up ends a connect wait; an idle or failed offer turns into a connected one
     // (connected by Windows). A link that goes down removes what is shown of a connected pair.
-    private static bool SetLinkUp(Pair pair, bool up)
+    private bool SetLinkUp(Pair pair, bool up)
     {
         if (pair.LinkUp != up)
         {
@@ -577,6 +605,10 @@ public sealed class NearbyService : IDisposable
             }
             pair.Offer = null;
             return true;
+        }
+        if (!_connections.CanJoin(pair.Address))
+        {
+            return false;
         }
         pair.Link?.TrySetResult();
         if (pair.Offer is { State: OfferState.Offer or OfferState.Failed } offer)
@@ -719,6 +751,7 @@ public sealed class NearbyService : IDisposable
         public bool Nearby => Present && !LinkUp && !InClosedCase;
         /// <summary>Completed when the link comes up during a connect; cancelled to abandon the connect.</summary>
         public TaskCompletionSource? Link { get; set; }
+        public bool Automatic { get; set; }
 
         /// <summary>False when <paramref name="keys"/> is the instance already in use (SettingsStore replaces it on change).</summary>
         public bool SetKeys(ProximityKeys keys)

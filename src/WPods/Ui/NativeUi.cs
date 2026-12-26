@@ -5,6 +5,9 @@ namespace WPods.Ui;
 /// <summary>Win32 calls of the UI host.</summary>
 internal static unsafe partial class NativeUi
 {
+    [LibraryImport("user32.dll")]
+    internal static partial short GetAsyncKeyState(int virtualKey);
+
     public const int WmSettingChange = 0x001A;
     public const int WmDisplayChange = 0x007E;
     public const int WmGetMinMaxInfo = 0x0024;

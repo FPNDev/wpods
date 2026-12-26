@@ -131,6 +131,7 @@ For the app:
 
 - Mic modes: turn modes on or off and pick a model for each.
 - Mixer and Hotkeys (see below).
+- **Auto-connect** (on by default) tries to connect when a new nearby offer appears and no other pair is attached. This may switch playback away from a phone. Turn it off to keep the current session and require Connect in WPods for subsequent sessions. While running, WPods asks Windows to drop unsolicited audio links. Windows may briefly connect before the request takes effect.
 - Start with Windows (opens in the tray when you sign in).
 - Theme: Light, Dark or Auto (Auto follows Windows).
 - Language.
@@ -165,10 +166,10 @@ For the app:
 
 ### Tray and nearby popup
 
-- Closing the window keeps WPods in the tray. Tray menu: Open WPods, Start with Windows, Quit WPods.
+- Left-click the tray icon to show or hide a status card. Click outside to dismiss it. When connected, use the slider to change the Windows master volume, choose a listening mode or click the green **Connected** button to disconnect. Right-click and choose **Settings** to open the full app.
 - When your AirPods are near and connected to another device, a popup shows their picture, name and battery with Connect and Not now.
 - Already connected to this PC? Opening the case with an AirPod inside shows the battery for up to 12 seconds. You can turn this off with **AirPods case popup** in Windows settings.
-- If Windows connects your AirPods while the popup is open, it shows their battery for up to 12 seconds. **Open WPods** (or **Ctrl+O** while the popup has focus) opens the app.
+- A successful connection shows the AirPods image, battery and Windows volume slider for 5 seconds. If you clicked **Connect** in the nearby popup, the same card changes to the connected view. **Ctrl+O** opens the app from a focused connection or case popup.
 - Several pairs nearby? You get a "Connect AirPods?" list. Press Esc to dismiss.
 - Nearby detection works after you connect your AirPods once.
 

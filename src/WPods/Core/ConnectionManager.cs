@@ -46,6 +46,37 @@ public sealed class ConnectionManager : IAsyncDisposable
     private const int HandsFreeSettleMs = 10000;
 
     private readonly BluetoothLink _link = new();
+    private readonly ConnectionAccess _access = new();
+
+    internal bool CanJoin(ulong address) => _access.Allows(address, Settings.Ui.AutoConnect);
+    internal IDisposable ManualConnect(ulong address) => _access.Request(address);
+
+    internal void AutoConnectChanged() => _ = Task.Run(() => OnLinkAsync(0));
+
+    // Windows can initiate an audio connection independently of WPods. Decline
+    // only unsolicited links, never an existing session or a manual request.
+    private async Task DeclineLinkAsync(ulong address)
+    {
+        for (int attempt = 0; attempt < 2; attempt++)
+        {
+            await Task.Delay(attempt == 0 ? 200 : 1500).ConfigureAwait(false);
+            await _gate.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                if (_disposed || !_link.IsUp(address) || CanJoin(address) || _session?.Address == address)
+                {
+                    return;
+                }
+                RemoveRetryLocked(address);
+                int hr = Native.wpn_bt_disconnect_audio(address);
+                Log.Info("conn", $"manual mode: decline {Mac.Format(address)} hr=0x{hr:X8}");
+            }
+            finally
+            {
+                _gate.Release();
+            }
+        }
+    }
     // Serializes every attach/detach decision; _session writes, _retries, _retrySerial and _disposed are guarded by it.
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly Dictionary<ulong, AttachRetry> _retries = [];
@@ -145,6 +176,10 @@ public sealed class ConnectionManager : IAsyncDisposable
         {
             Log.Info("conn", $"ConnectAsync {Mac.Format(address)}: gate after {Environment.TickCount64 - waitStart} ms, session={Describe(_session)}, linkUp={_link.IsUp(address)}");
             if (_disposed)
+            {
+                return false;
+            }
+            if (!CanJoin(address))
             {
                 return false;
             }
@@ -435,6 +470,7 @@ public sealed class ConnectionManager : IAsyncDisposable
         Log.Info("conn", $"link {Mac.Format(address)} {(up ? "up" : "down")}");
         if (!up)
         {
+            _access.LinkDown(address);
             lock (_idleLock)
             {
                 if (_linkDownWaits.Remove(address, out TaskCompletionSource? wait))
@@ -459,7 +495,23 @@ public sealed class ConnectionManager : IAsyncDisposable
             {
                 return;
             }
+            if (address == 0 && !Settings.Ui.AutoConnect)
+            {
+                foreach (LinkDevice device in _link.Snapshot())
+                {
+                    if (device.Up && !CanJoin(device.Address))
+                    {
+                        _ = DeclineLinkAsync(device.Address);
+                    }
+                }
+                return;
+            }
             bool up = address != 0 && _link.IsUp(address);
+            if (up && !CanJoin(address))
+            {
+                _ = DeclineLinkAsync(address);
+                return;
+            }
             Log.Info("conn", $"link decision for {(address == 0 ? "startup" : Mac.Format(address))}: gate after {Environment.TickCount64 - waitStart} ms, linkUp now={(address == 0 ? "n/a" : up.ToString())}, session={Describe(_session)}");
             if (address != 0 && !up)
             {
@@ -520,6 +572,10 @@ public sealed class ConnectionManager : IAsyncDisposable
     // Never pages.
     private async Task FollowLocked(ulong address, string why)
     {
+        if (!CanJoin(address))
+        {
+            return;
+        }
         if (_session?.Address == address)
         {
             Log.Info("follow", $"{Mac.Format(address)} ({why}): already attached");
@@ -543,9 +599,9 @@ public sealed class ConnectionManager : IAsyncDisposable
         AttachLocked(address, "follow default output", newSeries: true);
     }
 
-    private bool CanAutoAttach(ulong address) => address != 0 && _link.IsUp(address) && GetIdle(address) == IdleReason.None;
+    private bool CanAutoAttach(ulong address) => address != 0 && CanJoin(address) && _link.IsUp(address) && GetIdle(address) == IdleReason.None;
 
-    private bool CanRetry(ulong address) => _link.IsUp(address) && GetIdle(address) != IdleReason.UserDisconnected;
+    private bool CanRetry(ulong address) => CanJoin(address) && _link.IsUp(address) && GetIdle(address) != IdleReason.UserDisconnected;
 
     /// <summary>
     /// Case lid opened or a bud left the case: as on iPhone and Mac, a held-back pair whose link is up is attached.
@@ -553,7 +609,7 @@ public sealed class ConnectionManager : IAsyncDisposable
     /// </summary>
     public void OnCaseOpened(ulong address)
     {
-        if (GetIdle(address) != IdleReason.None && _link.IsUp(address))
+        if (Settings.Ui.AutoConnect && GetIdle(address) != IdleReason.None && _link.IsUp(address))
         {
             _ = Task.Run(() => ReleaseOnCaseOpenedAsync(address));
         }
@@ -564,7 +620,7 @@ public sealed class ConnectionManager : IAsyncDisposable
         await _gate.WaitAsync().ConfigureAwait(false);
         try
         {
-            if (_disposed || GetIdle(address) == IdleReason.None || !_link.IsUp(address))
+            if (_disposed || !Settings.Ui.AutoConnect || GetIdle(address) == IdleReason.None || !_link.IsUp(address))
             {
                 return;
             }
@@ -677,7 +733,7 @@ public sealed class ConnectionManager : IAsyncDisposable
 
     private bool TryAttachLocked(ulong address, string reason)
     {
-        if (_disposed)
+        if (_disposed || !CanJoin(address))
         {
             return false;
         }
@@ -716,6 +772,11 @@ public sealed class ConnectionManager : IAsyncDisposable
                 DevicesChanged?.Invoke();
             }
         };
+        _access.Joined(address);
+        if (!_link.IsUp(address))
+        {
+            _access.LinkDown(address);
+        }
         Volatile.Write(ref _session, session);
         try
         {

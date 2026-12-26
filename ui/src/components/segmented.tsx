@@ -7,6 +7,7 @@ type SegItem<V extends string> = { value: V; label: LabelKey; icon?: IconName };
 export type Segmented<V extends string> = {
   el: HTMLFieldSetElement;
   set: (value: V | null) => void;
+  focusTarget: () => HTMLInputElement | null;
   lockItem: (value: V, disabled: boolean, describedBy: string | null) => void;
   lock: (disabled: boolean) => void;
   showItem: (value: V, shown: boolean) => void;
@@ -77,6 +78,19 @@ export const createSegmented = <V extends string>(o: {
 
   return {
     el,
+    focusTarget: () => {
+      let first: HTMLInputElement | null = null;
+      for (const [value, input] of inputs) {
+        if (!input.disabled && !labels.get(value)!.hidden) {
+          if (input.checked) {
+            return input;
+          }
+          first ??= input;
+        }
+      }
+
+      return first;
+    },
     set: (value) => {
       if (value === current) {
         return;

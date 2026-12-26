@@ -12,7 +12,8 @@ type View = 'none' | OfferState | 'multi';
 type Card = { state: OfferState; timer: number };
 
 // How long the connected and battery cards stay, whatever changes on them.
-const CARD_MS = 12_000;
+const CONNECTED_MS = 5_000;
+const BATTERY_MS = 12_000;
 const CARDS = new Set<View>(['connected', 'battery']);
 
 let ready = false;
@@ -25,6 +26,11 @@ let announceText = '';
 let lastHeight = 0;
 
 const dismiss = (): void => {
+  if (view === 'trayConnected' || view === 'trayDisconnected') {
+    post({ type: 'popupCloseTray' });
+
+    return;
+  }
   if (view === 'connecting') {
     post({ type: 'popupCancel' });
   }
@@ -51,7 +57,21 @@ const offerView = createOfferView({
       dismiss();
     }
   },
-  onOpenMain: openMain,
+  onDisconnect: () => {
+    if (view === 'trayConnected' && dev) {
+      post({ type: 'popupDisconnect', id: dev.id });
+    }
+  },
+  onVolume: (value) => {
+    if (dev && (view === 'trayConnected' || CARDS.has(view))) {
+      post({ type: 'popupVolume', id: dev.id, value });
+    }
+  },
+  onMode: (mode) => {
+    if (dev?.enabledModes?.includes(mode)) {
+      post({ type: 'popupSetMode', id: dev.id, mode });
+    }
+  },
 });
 const list = createOfferList({
   onPick: (id) => {
@@ -60,6 +80,7 @@ const list = createOfferList({
   onNotNow: dismiss,
 });
 
+let closeButton!: HTMLButtonElement;
 let card!: HTMLDivElement;
 let failed!: HTMLDivElement;
 let retry!: HTMLButtonElement;
@@ -99,6 +120,7 @@ const root = (
     <button
       type="button"
       class="wp-iconbtn wp-popup__close"
+      ref={closeButton}
       l:aria-label="popup.close"
       onclick={dismiss}
     >
@@ -110,8 +132,12 @@ const root = (
 document.body.append(root);
 const announcer = createAnnouncer(announce);
 
-const describe = (offer: Offer): string =>
-  t(
+const describe = (offer: Offer): string => {
+  if (offer.state === 'trayDisconnected' || offer.state === 'trayConnected') {
+    return offer.name + ' · ' + t(offer.state === 'trayConnected' ? 'status.connected' : 'status.notConnected');
+  }
+
+  return t(
     offer.state === 'connected'
       ? 'popup.connectedA11y'
       : offer.state === 'battery'
@@ -119,6 +145,7 @@ const describe = (offer: Offer): string =>
         : 'popup.nearbyA11y',
     { name: offer.name },
   );
+};
 
 // Each card's time starts when it first arrives, also while another offer is shown instead.
 const timeCards = (next: Offer[]): void => {
@@ -131,7 +158,7 @@ const timeCards = (next: Offer[]): void => {
     } else if (CARDS.has(state)) {
       const timer = window.setTimeout(() => {
         post({ type: 'popupDismiss', ids: [id] });
-      }, CARD_MS);
+      }, state === 'connected' ? CONNECTED_MS : BATTERY_MS);
       kept.set(id, { state, timer });
     }
   }
@@ -229,9 +256,11 @@ const onMessage = (msg: HostToPopup): void => {
             ? list.first()
             : view === 'failed'
               ? retry
-              : CARDS.has(view)
-                ? offerView.openMain
-                : offerView.connect;
+              : view === 'trayDisconnected'
+                ? closeButton
+                : CARDS.has(view) || view === 'trayConnected'
+                  ? offerView.focusMode() ?? closeButton
+                  : offerView.connect;
         target?.focus();
       });
       break;
