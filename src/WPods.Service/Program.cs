@@ -181,13 +181,13 @@ internal static class ServiceSetup
     public static int Uninstall()
     {
         Engine.Uninstalling = true;
-        int stopped = Stop(keepAdapter: false);
-        bool exists = ServiceController.GetServices().Any(s => s.ServiceName == Name);
-        if (exists && Sc("delete", Name) != 0)
+        if (Stop(keepAdapter: false) != 0)
         {
             return 1;
         }
-        if (stopped != 0)
+        // Stop can also return when the service could not be opened. Check before deleting it.
+        var service = ServiceController.GetServices().FirstOrDefault(s => s.ServiceName == Name);
+        if (service is not null && (service.Status != ServiceControllerStatus.Stopped || Sc("delete", Name) != 0))
         {
             return 1;
         }

@@ -76,7 +76,7 @@ Filename: "{app}\WPods.exe"; Parameters: "--register-startup"; Tasks: startup; C
 Filename: "{app}\WPods.exe"; Description: "{cm:LaunchProgram,WPods}"; Check: not FromService; Flags: postinstall runasoriginaluser nowait
 
 [UninstallRun]
-; Runs before the service and usbip-win2 are removed (usPostUninstall); the RunOnceId matches the
+; Runs before usbip-win2 is removed (usPostUninstall); the RunOnceId matches the
 ; entry of WPods 0.2.x, so it runs once.
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File ""{app}\drivers\drivers.ps1"" -Uninstall"; Flags: runhidden waituntilterminated logoutput; RunOnceId: "Drivers"
 
@@ -136,8 +136,8 @@ var
   UsbipKept: Boolean;
   // Uninstall: this run removed usbip-win2 (and with it the virtual adapter's device nodes).
   UsbipRemoved: Boolean;
-  // Uninstall: the service files were kept aside, so the service is removed at the end (usPostUninstall).
-  ServiceKeptForLater: Boolean;
+  // Uninstall: a temporary copy can re-plug the adapter after usbip-win2 is removed.
+  CanReplug: Boolean;
   // BitLocker on the OS drive was suspended by this run (so only this run may resume it).
   BitLockerSuspendedByRun: Boolean;
   // This run installed usbip-win2, which works only after a restart.
@@ -530,8 +530,8 @@ begin
     Log(Format('WPods.Service.exe --stop exit code: %d', [Code]));
 end;
 
-// Files the running service keeps open. Files in use can be renamed, so they are moved aside before the copy or
-// delete and the service (and Bluetooth) keeps running until the end; if a rename fails, it is stopped first.
+// Files the running service keeps open. Files in use can be renamed, so they are moved aside before the copy
+// so the service keeps running through an update. If a rename fails, it is stopped first.
 function ServiceFiles: TArrayOfString;
 begin
   SetArrayLength(Result, 6);
@@ -1014,9 +1014,7 @@ begin
   Result := (UsbipJustInstalled or ServiceWaitsForRestart) and not FromService;
 end;
 
-// Keeps the service running until the end of uninstall: its files are copied to {tmp}\svc, which UninstallService
-// runs at the end, and the open ones moved aside. False when that failed; the service is then removed first.
-function KeepServiceForLater: Boolean;
+function CopyServiceForReplug: Boolean;
 var
   Names: TArrayOfString;
   I: Integer;
@@ -1034,15 +1032,14 @@ begin
   for I := 0 to GetArrayLength(Names) - 1 do
     if FileExists(ExpandConstant('{app}\') + Names[I]) and
       not FileCopy(ExpandConstant('{app}\') + Names[I], Dir + '\' + Names[I], False) then begin
-      Log('Could not copy ' + Names[I] + ' for the late service removal.');
+      Log('Could not copy ' + Names[I] + ' for the final re-plug.');
       Result := False;
       Exit;
     end;
-  Result := MoveServiceFilesAside;
 end;
 
 // Stops and deletes the WPods service, which gives the Bluetooth adapter back to Windows' own driver. If that fails,
-// it still tries to give the adapter back (--restore-native). AdapterRestored stays False when both fail.
+// only retry the driver switch once the service is gone.
 procedure UninstallService(const Exe: String);
 var
   Code, RestoreCode: Integer;
@@ -1061,6 +1058,12 @@ begin
   if Exec(Exe, '--uninstall', '', SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0) then
     Exit;
   Log(Format('WPods.Service.exe --uninstall failed (code %d).', [Code]));
+  // The service may still be switching drivers. Keep its files in place for another attempt.
+  if ServiceRegistered then begin
+    SuppressibleMsgBox('WPods could not remove its Bluetooth service. Wait for it to stop and run Uninstall again.',
+      mbError, MB_OK, IDOK);
+    Abort;
+  end;
   if not Exec(Exe, '--restore-native', '', SW_HIDE, ewWaitUntilTerminated, RestoreCode) then
     RestoreCode := 1;
   AdapterRestored := RestoreCode = 0;
@@ -1110,17 +1113,12 @@ begin
       IDNO) = IDYES;
     StopWPods;
     LogBluetoothDevices('uninstall: before');
-    // The service (and Bluetooth through it) keeps running until the end; if its files cannot be kept for that, it
-    // goes now, before [UninstallRun] and the files.
-    ServiceKeptForLater := KeepServiceForLater;
-    if not ServiceKeptForLater then
-      UninstallService(ExpandConstant('{app}\WPods.Service.exe'));
+    // usUninstall is the last chance to abort before the service files are removed.
+    UninstallService(ExpandConstant('{app}\WPods.Service.exe'));
+    CanReplug := CopyServiceForReplug;
   end else if CurUninstallStep = usPostUninstall then begin
-    if ServiceKeptForLater then begin
-      UninstallService(ExpandConstant('{tmp}\svc\WPods.Service.exe'));
-      DeleteServiceFilesAside;
-    end;
-    LogBluetoothDevices('uninstall: adapter back on its own driver');
+    DeleteServiceFilesAside;
+    LogBluetoothDevices('uninstall: after service removal');
     // {localappdata} and HKCU belong to the account Uninstall runs as (the signed-in user when they approve the
     // UAC prompt themselves; the admin's when another account elevates it).
     if RegQueryStringValue(HKCU, RunKey, 'WPods', Startup) and
@@ -1134,7 +1132,7 @@ begin
     UninstallUsbip;
     // The native driver sets paired devices up while usbip-win2 still removes the virtual adapter's nodes, which can
     // leave one failed ("driver error"); a re-plug sets them all up again.
-    if UsbipRemoved and ServiceKeptForLater then
+    if UsbipRemoved and CanReplug then
       Exec(ExpandConstant('{tmp}\svc\WPods.Service.exe'), '--replug', '', SW_HIDE, ewWaitUntilTerminated, ReplugCode);
     LogBluetoothDevices('uninstall: after usbip-win2');
     // Offer to undo the Test Mode WPods 0.2.x turned on (its drivers are gone by now).
