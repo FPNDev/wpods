@@ -204,7 +204,8 @@ internal sealed partial class HciProxy
         a.OwnLabel = -1;
         bool accepted = (l2data[0] & 0x03) == 0x02;
         byte signal = (byte)(l2data[1] & 0x3F);
-        Log.Info("a2dp", $"{link.Address:X12}: our AVDTP {(signal == AvdtpSuspend ? "SUSPEND" : "START")} {(accepted ? "accepted" : $"rejected, error 0x{(l2data.Length > 2 ? l2data[2] : 0):X2}")}");
+        // A reject carries the SEID, then the error code.
+        Log.Info("a2dp", $"{link.Address:X12}: our AVDTP {(signal == AvdtpSuspend ? "SUSPEND" : "START")} {(accepted ? "accepted" : $"rejected, error 0x{(l2data.Length > 3 ? l2data[3] : 0):X2}")}");
         if (signal == AvdtpSuspend)
         {
             a.Streaming = !accepted;
@@ -286,9 +287,11 @@ internal sealed partial class HciProxy
 
     // After their mic stream stops, AirPods can leave one bud silent until the A2DP stream starts again: it is suspended
     // and started again here while Windows plays (not for a call or voice link, which hold the stream themselves).
+    // Not while the app still wants the mic: taking out the primary bud swaps the buds' roles, and the AirPods report the
+    // mic off for a moment. A restart during the swap can drop a bud off or leave it silent.
     private void RestartA2dpAfterMicLocked(Link link)
     {
-        if (link.A2dpHeld || link.CallAudio || link.Voice is not null
+        if (link.MicStreaming || link.A2dpHeld || link.CallAudio || link.Voice is not null
             || link.Avdtp is not { Streaming: true, WindowsStreaming: true, Seid: > 0, OwnLabel: < 0 })
         {
             return;
